@@ -71,7 +71,9 @@ export function EventDetail() {
               <CardDescription>
                 <StatusBadge status={d.status} count={d.attempt_count} />
                 <span className="px-1">
-                  {d.attempt_count == 1 ? "1 attempt" : `${d.attempt_count} attempts`}
+                  {d.attempt_count == 1
+                    ? "1 attempt"
+                    : `${d.attempt_count} attempts`}
                 </span>
               </CardDescription>
               <CardAction>
@@ -80,14 +82,18 @@ export function EventDetail() {
                   size="sm"
                   onClick={() =>
                     replay.mutate(d.id, {
-                      onSuccess: () => qc.invalidateQueries({ queryKey: ["event", id] }),
+                      onSuccess: () =>
+                        qc.invalidateQueries({ queryKey: ["event", id] }),
                     })
                   }
                   disabled={
-                    d.status !== "dead_letter" || (replay.isPending && replay.variables === d.id)
+                    d.status !== "dead_letter" ||
+                    (replay.isPending && replay.variables === d.id)
                   }
                 >
-                  {replay.isPending && replay.variables === d.id ? "Replaying…" : "Replay"}
+                  {replay.isPending && replay.variables === d.id
+                    ? "Replaying…"
+                    : "Replay"}
                 </Button>
               </CardAction>
             </CardHeader>

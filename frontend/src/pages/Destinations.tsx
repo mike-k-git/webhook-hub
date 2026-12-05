@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { useCreateDestination, useDestinations, useToggleDestination } from "../api/config";
+import {
+  useCreateDestination,
+  useDestinations,
+  useToggleDestination,
+} from "../api/config";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/errors";
 import { toast } from "sonner";
@@ -16,7 +20,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LivenessBadge } from "@/components/ui/liveness-badge";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export function Destinations() {
   const { isPending, isError, data } = useDestinations();
@@ -61,10 +71,14 @@ export function Destinations() {
         <FieldGroup>
           <FieldSet>
             <FieldLegend>Destinations</FieldLegend>
-            <FieldDescription>A configured endpoint we send webhooks to.</FieldDescription>
+            <FieldDescription>
+              A configured endpoint we send webhooks to.
+            </FieldDescription>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="destination-name">Destination Name</FieldLabel>
+                <FieldLabel htmlFor="destination-name">
+                  Destination Name
+                </FieldLabel>
                 <Input
                   id="destination-name"
                   type="text"
@@ -86,7 +100,9 @@ export function Destinations() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="destination-secret">Destination Secret</FieldLabel>
+                <FieldLabel htmlFor="destination-secret">
+                  Destination Secret
+                </FieldLabel>
                 <Input
                   id="destination-secret"
                   type="text"
@@ -136,7 +152,8 @@ export function Destinations() {
                     toggleDestination.mutate(
                       { id: d.id, active: !d.active },
                       {
-                        onSuccess: () => qc.invalidateQueries({ queryKey: ["destinations"] }),
+                        onSuccess: () =>
+                          qc.invalidateQueries({ queryKey: ["destinations"] }),
                         onError: (err) => {
                           if (err instanceof ApiError && err.status === 409) {
                             toast.info(err.message);
@@ -147,7 +164,10 @@ export function Destinations() {
                       },
                     );
                   }}
-                  disabled={toggleDestination.isPending && toggleDestination.variables.id == d.id}
+                  disabled={
+                    toggleDestination.isPending &&
+                    toggleDestination.variables.id == d.id
+                  }
                 >
                   {d.active ? "Disable" : "Enable"}
                 </Button>

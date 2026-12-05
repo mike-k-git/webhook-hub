@@ -60,7 +60,8 @@ export function Inbox() {
                   size="sm"
                   onClick={() =>
                     replay.mutate(d.delivery.id, {
-                      onSuccess: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
+                      onSuccess: () =>
+                        qc.invalidateQueries({ queryKey: ["inbox"] }),
                       onError: (err) => {
                         if (err instanceof ApiError && err.status === 409) {
                           toast.info(err.message);
@@ -71,9 +72,13 @@ export function Inbox() {
                       },
                     })
                   }
-                  disabled={replay.isPending && replay.variables === d.delivery.id}
+                  disabled={
+                    replay.isPending && replay.variables === d.delivery.id
+                  }
                 >
-                  {replay.isPending && replay.variables === d.delivery.id ? "Replaying…" : "Replay"}
+                  {replay.isPending && replay.variables === d.delivery.id
+                    ? "Replaying…"
+                    : "Replay"}
                 </Button>
               </TableCell>
             </TableRow>

@@ -25,7 +25,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export function RouteConfig() {
   const { isPending, isError, data } = useRoutes();
@@ -46,7 +52,8 @@ export function RouteConfig() {
   );
   const qc = useQueryClient();
 
-  if (isPending || sources.isPending || destinations.isPending) return <h1>Loading...</h1>;
+  if (isPending || sources.isPending || destinations.isPending)
+    return <h1>Loading...</h1>;
   if (isError || sources.isError || destinations.isError) return <h1>Error</h1>;
   return (
     <div className="w-full max-w-xl">
@@ -97,8 +104,13 @@ export function RouteConfig() {
             </FieldGroup>
             <FieldGroup>
               <Field orientation="horizontal">
-                <FieldLabel htmlFor="source-destination">Destination</FieldLabel>
-                <Select value={destinationId} onValueChange={(v) => setDestinationId(v)}>
+                <FieldLabel htmlFor="source-destination">
+                  Destination
+                </FieldLabel>
+                <Select
+                  value={destinationId}
+                  onValueChange={(v) => setDestinationId(v)}
+                >
                   <SelectTrigger id="source-destination">
                     <SelectValue placeholder="Select a destination" />
                   </SelectTrigger>
@@ -144,14 +156,17 @@ export function RouteConfig() {
                       deleteRoute.mutate(
                         { id: r.id },
                         {
-                          onSuccess: () => qc.invalidateQueries({ queryKey: ["routes"] }),
+                          onSuccess: () =>
+                            qc.invalidateQueries({ queryKey: ["routes"] }),
                           onError: (err) => {
                             toast.error(err.message);
                           },
                         },
                       );
                     }}
-                    disabled={deleteRoute.isPending && deleteRoute.variables.id == r.id}
+                    disabled={
+                      deleteRoute.isPending && deleteRoute.variables.id == r.id
+                    }
                   >
                     Delete
                   </Button>

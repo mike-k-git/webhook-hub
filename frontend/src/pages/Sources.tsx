@@ -12,7 +12,13 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export function Sources() {
   const { isPending, isError, data } = useSources();
@@ -48,7 +54,9 @@ export function Sources() {
         <FieldGroup>
           <FieldSet>
             <FieldLegend>Sources</FieldLegend>
-            <FieldDescription>A configured system that sends webhooks to us.</FieldDescription>
+            <FieldDescription>
+              A configured system that sends webhooks to us.
+            </FieldDescription>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="source-name">Source Name</FieldLabel>
@@ -89,7 +97,9 @@ export function Sources() {
           {data.map((s) => (
             <TableRow key={s.id}>
               <TableCell className="font-bold">{s.name}</TableCell>
-              <TableCell className="font-mono text-primary/50">{s.id}</TableCell>
+              <TableCell className="font-mono text-primary/50">
+                {s.id}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
