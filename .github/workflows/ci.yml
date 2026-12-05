@@ -17,8 +17,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -e '.[dev]'
-      - run: ruff check
-      - run: ruff format
+      - run: ruff check --output-format github
+      - run: ruff format --check
 
   test:
     runs-on: ubuntu-latest
