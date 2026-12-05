@@ -8,7 +8,8 @@ export function useSources() {
     queryKey: ["sources"],
     queryFn: async () => {
       const { data, response } = await client.GET("/sources", {});
-      if (!response.ok || !data) throw new ApiError(response.status, "sources load failed");
+      if (!response.ok || !data)
+        throw new ApiError(response.status, "sources load failed");
       return data;
     },
   });
@@ -17,11 +18,15 @@ export function useSources() {
 export function useCreateSource() {
   return useMutation({
     mutationFn: async (newSource: components["schemas"]["SourceCreate"]) => {
-      const { data, error, response } = await client.POST("/sources", { body: newSource });
+      const { data, error, response } = await client.POST("/sources", {
+        body: newSource,
+      });
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "create source error",
+          typeof error.detail === "string"
+            ? error.detail
+            : "create source error",
         );
       return data;
     },
@@ -33,7 +38,8 @@ export function useDestinations() {
     queryKey: ["destinations"],
     queryFn: async () => {
       const { data, response } = await client.GET("/destinations", {});
-      if (!response.ok || !data) throw new ApiError(response.status, "destinations load failed");
+      if (!response.ok || !data)
+        throw new ApiError(response.status, "destinations load failed");
       return data;
     },
   });
@@ -41,14 +47,18 @@ export function useDestinations() {
 
 export function useCreateDestination() {
   return useMutation({
-    mutationFn: async (newDestination: components["schemas"]["DestinationCreate"]) => {
+    mutationFn: async (
+      newDestination: components["schemas"]["DestinationCreate"],
+    ) => {
       const { data, error, response } = await client.POST("/destinations", {
         body: newDestination,
       });
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "create destination error",
+          typeof error.detail === "string"
+            ? error.detail
+            : "create destination error",
         );
       return data;
     },
@@ -58,14 +68,19 @@ export function useCreateDestination() {
 export function useToggleDestination() {
   return useMutation({
     mutationFn: async ({ id, active }: { id: string; active: boolean }) => {
-      const { data, error, response } = await client.PATCH("/destinations/{destination_id}", {
-        params: { path: { destination_id: id } },
-        body: { active },
-      });
+      const { data, error, response } = await client.PATCH(
+        "/destinations/{destination_id}",
+        {
+          params: { path: { destination_id: id } },
+          body: { active },
+        },
+      );
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "toggle destination error",
+          typeof error.detail === "string"
+            ? error.detail
+            : "toggle destination error",
         );
       return data;
     },
@@ -77,7 +92,8 @@ export function useRoutes() {
     queryKey: ["routes"],
     queryFn: async () => {
       const { data, response } = await client.GET("/routes", {});
-      if (!response.ok || !data) throw new ApiError(response.status, "routes load failed");
+      if (!response.ok || !data)
+        throw new ApiError(response.status, "routes load failed");
       return data;
     },
   });
@@ -92,7 +108,9 @@ export function useCreateRoute() {
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "create route error",
+          typeof error.detail === "string"
+            ? error.detail
+            : "create route error",
         );
       return data;
     },
@@ -108,7 +126,9 @@ export function useDeleteRoute() {
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "route deletion error",
+          typeof error.detail === "string"
+            ? error.detail
+            : "route deletion error",
         );
     },
   });

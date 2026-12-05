@@ -13,7 +13,9 @@ export function useEvent(event_id: string) {
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "event details load failed",
+          typeof error.detail === "string"
+            ? error.detail
+            : "event details load failed",
         );
       return data;
     },
@@ -36,7 +38,9 @@ export function useEvents(
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "events load failed",
+          typeof error.detail === "string"
+            ? error.detail
+            : "events load failed",
         );
       return data;
     },

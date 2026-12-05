@@ -15,10 +15,14 @@ import {
 
 export function Events() {
   const { source, status } = useSearch({ from: "/events/" });
-  const { isPending, isError, data, fetchNextPage, hasNextPage, isFetchingNextPage } = useEvents(
-    source,
-    status,
-  );
+  const {
+    isPending,
+    isError,
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useEvents(source, status);
 
   if (isPending) return <h1>Loading...</h1>;
   if (isError) return <h1>Error</h1>;
@@ -43,7 +47,9 @@ export function Events() {
                     {e.id}
                   </Link>
                 </TableCell>
-                <TableCell>{new Date(e.received_at).toLocaleString()}</TableCell>
+                <TableCell>
+                  {new Date(e.received_at).toLocaleString()}
+                </TableCell>
                 <TableCell>
                   {e.rollup.total > 0 &&
                     (
@@ -52,7 +58,11 @@ export function Events() {
                         number,
                       ][]
                     ).map(([deliveryStatus, count]) => (
-                      <StatusBadge key={deliveryStatus} status={deliveryStatus} count={count} />
+                      <StatusBadge
+                        key={deliveryStatus}
+                        status={deliveryStatus}
+                        count={count}
+                      />
                     ))}
                 </TableCell>
               </TableRow>

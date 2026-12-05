@@ -7,7 +7,8 @@ export function useHealthCheck() {
     queryKey: ["health"],
     queryFn: async () => {
       const { data, response } = await client.GET("/healthz");
-      if (!response.ok || !data) throw new ApiError(response.status, "health check failed");
+      if (!response.ok || !data)
+        throw new ApiError(response.status, "health check failed");
       return data;
     },
   });

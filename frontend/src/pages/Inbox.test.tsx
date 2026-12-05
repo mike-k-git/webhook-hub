@@ -95,7 +95,8 @@ describe("replay flow", () => {
                 id: "be5e23bf-6552-49c6-b3b6-5d122d491fd2",
                 source_id: "374c2e11-0506-4c9d-b42a-1cf3e5ad7cfb",
                 event_type: "test.event",
-                idempotency_key: "cde762750020d94f3cdd24d98a3a04cfd82c998c8b7db36bceaad7da42126d28",
+                idempotency_key:
+                  "cde762750020d94f3cdd24d98a3a04cfd82c998c8b7db36bceaad7da42126d28",
                 received_at: "2026-07-17T13:17:45.734984Z",
               },
             },

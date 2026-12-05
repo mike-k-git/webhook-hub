@@ -6,11 +6,16 @@ export function useInbox() {
   return useQuery({
     queryKey: ["inbox"],
     queryFn: async () => {
-      const { data, error, response } = await client.GET("/deliveries/dead_letter", {});
+      const { data, error, response } = await client.GET(
+        "/deliveries/dead_letter",
+        {},
+      );
       if (error)
         throw new ApiError(
           response.status,
-          typeof error.detail === "string" ? error.detail : "dead letters load failed",
+          typeof error.detail === "string"
+            ? error.detail
+            : "dead letters load failed",
         );
       return data;
     },
@@ -21,9 +26,12 @@ export function useInbox() {
 export function useReplay() {
   return useMutation({
     mutationFn: async (delivery_id: string) => {
-      const { data, error, response } = await client.POST("/deliveries/{delivery_id}/replay", {
-        params: { path: { delivery_id } },
-      });
+      const { data, error, response } = await client.POST(
+        "/deliveries/{delivery_id}/replay",
+        {
+          params: { path: { delivery_id } },
+        },
+      );
       if (error)
         throw new ApiError(
           response.status,
