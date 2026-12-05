@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff-check
+        language: unsupported
+        entry: .venv/bin/ruff check --force-exclude
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff-format
+        language: unsupported
+        entry: .venv/bin/ruff format --force-exclude
+        types_or: [python, pyi]
+
+default_stages: [pre-commit]

@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: oxlint-check
+        name: oxlint-check
+        language: unsupported
+        entry: npm run lint
+        pass_filenames: false
+      - id: prettier-format
+        name: prettier-format
+        language: unsupported
+        entry: npm run format
+        pass_filenames: false
+
+default_stages: [pre-commit]
