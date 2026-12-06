@@ -167,3 +167,49 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           .github/scripts/commit_subjects.sh --range "$BASE..$HEAD"
+
+  migrations:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: webhook
+          POSTGRES_PASSWORD: webhook
+          POSTGRES_DB: webhook_hub_migrations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U webhook -d webhook_hub_migrations"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://webhook:webhook@localhost:5432/webhook_hub_migrations
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: "backend/.python-version"
+          cache: "pip"
+
+      - name: Install backend dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -e '.[dev]'
+
+      - name: Run alembic upgrade
+        run: .venv/bin/alembic upgrade head
+
+      - name: Run alembic check
+        run: .venv/bin/alembic check
