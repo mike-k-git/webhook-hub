@@ -12,8 +12,9 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+        update-types: [minor, patch]
 
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: "/backend"
     schedule:
       interval: monthly
@@ -23,8 +24,13 @@ updates:
       prefix: chore
       include: scope
     groups:
-      pip:
+      frameworks:
+        patterns: ["fastapi", "uvicorn*", "sqlalchemy*"]
+        update-types: [minor, patch]
+      uv:
         patterns: ["*"]
+        update-types: [minor, patch]
+    versioning-strategy: increase
 
   - package-ecosystem: npm
     directory: "/frontend"
@@ -38,6 +44,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: pre-commit
     directory: "/"
@@ -51,3 +61,4 @@ updates:
     groups:
       hooks:
         patterns: ["*"]
+        update-types: [minor, patch]
