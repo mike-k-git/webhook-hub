@@ -249,3 +249,42 @@ async def test_ingest_checks_signature_before_body(client: AsyncClient, source):
         f"/ingest/{source}", content=raw, headers=_signature(raw + b"1")
     )
     assert r.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("raw", "sqlstate"),
+    [
+        (b'{"a": NaN}', "22P02"),
+        (b'{"a": Infinity}', "22P02"),
+        (b'{"a": 1e400}', "22P02"),
+        (b'{"a": "\\u0000"}', "22P05"),
+        (b'{"\\u0000": 1}', "22P05"),
+        (b'{"type": "x\\u0000"}', "22021"),
+    ],
+    ids=[
+        "NaN",
+        "Infinity",
+        "1e400",
+        "nul value",
+        "nul key",
+        "nul type",
+    ],
+)
+async def test_ingest_rejects_unstorable_body(
+    client: AsyncClient,
+    source,
+    raw: bytes,
+    sqlstate: str,
+    caplog: pytest.LogCaptureFixture,
+):
+    r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
+    assert r.status_code == 400
+    assert r.json()["detail"] == "JSON body cannot be stored"
+    r = await client.get("/events")
+    assert r.status_code == 200
+    assert r.json()["items"] == []
+    records = [rec for rec in caplog.records if rec.name == "app.routers.ingest"]
+    assert len(records) == 1
+    assert records[0].levelno == logging.WARNING
+    assert sqlstate in records[0].message
+    assert hashlib.sha256(raw).hexdigest() in records[0].message
