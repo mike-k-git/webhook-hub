@@ -47,7 +47,7 @@ async def ingest(
     queue: QueueDep,
     response: Response,
     x_webhook_signature: Annotated[str | None, Header()] = None,
-    idempotency_key: Annotated[str | None, Header()] = None,
+    idempotency_key: Annotated[str | None, Header(max_length=255)] = None,
 ) -> IngestAck:
     raw = await request.body()
 

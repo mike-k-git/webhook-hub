@@ -288,3 +288,31 @@ async def test_ingest_rejects_unstorable_body(
     assert records[0].levelno == logging.WARNING
     assert sqlstate in records[0].message
     assert hashlib.sha256(raw).hexdigest() in records[0].message
+
+
+@pytest.mark.parametrize(
+    "good_signature, unknown_source",
+    [(True, False), (False, False), (True, True)],
+    ids=["good signature", "bad signature", "unknown source"],
+)
+async def test_ingest_rejects_long_idempotency_key(
+    client: AsyncClient, source, good_signature: bool, unknown_source: bool
+):
+    raw = b'{"type": "test"}'
+    key = {"Idempotency-Key": "a" * 256}
+    sig = _signature(raw) if good_signature else _signature(raw + b"1")
+    source = "unknown" if unknown_source else source
+    r = await client.post(f"/ingest/{source}", content=raw, headers=sig | key)
+    assert r.status_code == 422
+    assert isinstance(r.json()["detail"], list)
+    assert r.json()["detail"][0]["loc"] == ["header", "idempotency-key"]
+
+
+async def test_ingest_accepts_idempotency_key_at_max_length(
+    client: AsyncClient, source
+):
+    raw = b'{"type": "test"}'
+    key = {"Idempotency-Key": "a" * 255}
+    sig = _signature(raw)
+    r = await client.post(f"/ingest/{source}", content=raw, headers=sig | key)
+    assert r.status_code == 202
