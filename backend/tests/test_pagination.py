@@ -5,6 +5,10 @@ import pytest
 
 from app.pagination import CursorError, decode_cursor, encode_cursor
 
+RECEIVED_AT = datetime(2026, 12, 6, 12, 0, 5, tzinfo=timezone.utc)
+EVENT_ID = uuid.UUID("e43109e8-dc22-4d3d-94fd-a9d116120475")
+TOKEN = encode_cursor(RECEIVED_AT, EVENT_ID)
+
 
 def test_cursor_round_trip():
     ts = datetime.now(timezone.utc)
@@ -30,3 +34,18 @@ def test_decode_no_separator():
         decode_cursor(
             "2019-05-18T15:17:08.132263+00:00e43109e8-dc22-4d3d-94fd-a9d116120475"
         )
+
+
+def test_decode_invalid_character():
+    with pytest.raises(CursorError):
+        decode_cursor(TOKEN[:8] + "!" + TOKEN[8:])
+
+
+def test_decode_missing_padding():
+    with pytest.raises(CursorError):
+        decode_cursor(TOKEN.rstrip("="))
+
+
+def test_decode_standard_alphabet():
+    with pytest.raises(CursorError):
+        decode_cursor("+" + TOKEN[1:])
