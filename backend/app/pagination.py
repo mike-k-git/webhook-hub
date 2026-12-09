@@ -1,4 +1,5 @@
 import base64
+import re
 import uuid
 from datetime import datetime
 
@@ -14,8 +15,10 @@ def encode_cursor(received_at: datetime, event_id: uuid.UUID) -> str:
 
 
 def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
+    if not re.fullmatch("[A-Za-z0-9_-]*={0,2}", token):
+        raise CursorError
     try:
-        raw = base64.urlsafe_b64decode(token).decode()
+        raw = base64.b64decode(token, altchars=b"-_", validate=True).decode()
         ts_str, id_str = raw.split("|", 1)
         cursor_ts, cursor_id = datetime.fromisoformat(ts_str), uuid.UUID(id_str)
     except ValueError as exc:
