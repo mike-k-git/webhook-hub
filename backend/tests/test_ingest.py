@@ -1,6 +1,15 @@
+import hashlib
+import json
+import logging
+
+import pytest
+from httpx import AsyncClient
+
 from app.deps import get_queue
 from app.main import app
 from app.models import DeliveryStatus
+from app.security import sign
+from tests.conftest import SECRET
 from tests.fakes import FakeQueue, FakeRaisingQueue
 
 
@@ -132,3 +141,111 @@ async def test_ingest_no_enqueue_on_duplicate(client, source, signed):
         event_details["deliveries"][1]["id"],
     }
     assert len(q.enqueued) == 2
+
+
+def _signature(raw: bytes):
+    return {"X-Webhook-Signature": sign(SECRET, raw)}
+
+
+DEEP = b'{"a": ' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+
+
+@pytest.mark.parametrize(
+    ("raw", "detail"),
+    [
+        (b"[1, 2, 3]", "JSON body must be an object"),
+        (b'"abc"', "JSON body must be an object"),
+        (b"5", "JSON body must be an object"),
+        (b"null", "JSON body must be an object"),
+        (b"true", "JSON body must be an object"),
+        (b'["marker-9f3a"]', "JSON body must be an object"),
+        (b"", "invalid JSON body"),
+        (b"not json", "invalid JSON body"),
+        (b'{"a": "\\ud800"}', "invalid JSON body"),
+        (b'{"a": "\xff"}', "invalid JSON body"),
+        (DEEP, "invalid JSON body"),
+    ],
+    ids=[
+        "array",
+        "string",
+        "number",
+        "null",
+        "bool",
+        "marker",
+        "empty",
+        "not json",
+        "unicode",
+        "hex",
+        "deep",
+    ],
+)
+async def test_ingest_rejects_body(
+    client: AsyncClient,
+    source,
+    raw: bytes,
+    detail: str,
+    caplog: pytest.LogCaptureFixture,
+):
+    r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
+    assert r.status_code == 400
+    assert r.json() == {"detail": detail}
+    r = await client.get("/events")
+    assert r.status_code == 200
+    assert r.json()["items"] == []
+    records = [rec for rec in caplog.records if rec.name == "app.routers.ingest"]
+    assert len(records) == 1
+    assert records[0].levelno == logging.WARNING
+    assert "marker-9f3a" not in records[0].message
+    assert hashlib.sha256(raw).hexdigest() in records[0].message
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        (b"{}"),
+        (b'{"type": null}'),
+        (b'{"type": 123}'),
+        (b'{"type": true}'),
+        (b'{"type": 1.5}'),
+        (b'{"type": {"a": 1}}'),
+        (b'{"type": ["a"]}'),
+        (b'{"type": "' + b"a" * 256 + b'"}'),
+    ],
+    ids=["empty", "null", "number", "bool", "float", "object", "array", "long"],
+)
+async def test_ingest_stores_null_event_type(client: AsyncClient, source, raw: bytes):
+    r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
+    assert r.status_code == 202
+    event_id = r.json()["event_id"]
+    r2 = await client.get(f"/events/{event_id}")
+    assert r2.status_code == 200
+    assert r2.json()["event_type"] is None
+    assert r2.json()["payload"] == json.loads(raw)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (b'{"type": ""}', ""),
+        (b'{"type": "' + b"x" * 255 + b'"}', "x" * 255),
+        (b'{"type": "' + bytes("é" * 255, "utf-8") + b'"}', "é" * 255),
+    ],
+    ids=["empty", "255 x", "255 é"],
+)
+async def test_ingest_keeps_event_type(
+    client: AsyncClient, source, raw: bytes, expected: str
+):
+    r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
+    assert r.status_code == 202
+    event_id = r.json()["event_id"]
+    r2 = await client.get(f"/events/{event_id}")
+    assert r2.status_code == 200
+    assert r2.json()["event_type"] == expected
+
+
+async def test_ingest_checks_signature_before_body(client: AsyncClient, source):
+    raw = b"[1, 2, 3]"
+    r = await client.post(
+        f"/ingest/{source}", content=raw, headers=_signature(raw + b"1")
+    )
+    assert r.status_code == 401

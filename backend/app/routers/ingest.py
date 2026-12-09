@@ -1,10 +1,11 @@
 import hashlib
-import json
 import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
+import pydantic_core
 from fastapi import APIRouter, Header, HTTPException, Request, Response, status
+from pydantic import JsonValue, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -16,6 +17,21 @@ from app.security import verify
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 logger = logging.getLogger(__name__)
+
+Max255Str = Annotated[str, StringConstraints(max_length=255)]
+
+_BODY = TypeAdapter(dict[str, JsonValue])
+_TYPE = TypeAdapter(Max255Str)
+
+
+def _handle_error(source: str, raw: bytes, cause: str):
+    logger.warning(
+        "source: %s, cause: %s, sha256: %s",
+        source,
+        cause,
+        hashlib.sha256(raw).hexdigest(),
+    )
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=cause)
 
 
 @router.post(
@@ -47,16 +63,21 @@ async def ingest(
     source_id = source.id
 
     try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, detail="invalid JSON body"
-        ) from exc
-
+        value = pydantic_core.from_json(raw)
+    except ValueError as exc:
+        raise _handle_error(source_name, raw, "invalid JSON body") from exc
+    try:
+        payload = _BODY.validate_python(value)
+    except ValidationError as exc:
+        raise _handle_error(source_name, raw, "JSON body must be an object") from exc
+    try:
+        event_type = _TYPE.validate_python(payload.get("type"))
+    except ValidationError:
+        event_type = None
     event = Event(
         source_id=source_id,
         idempotency_key=key,
-        event_type=payload.get("type") if isinstance(payload, dict) else None,
+        event_type=event_type,
         payload=payload,
         headers=dict(request.headers),
     )
