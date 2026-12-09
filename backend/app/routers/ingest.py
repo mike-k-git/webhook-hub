@@ -7,7 +7,7 @@ import pydantic_core
 from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from pydantic import JsonValue, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from app.deps import QueueDep, SessionDep
 from app.models import Delivery, Event, Route, Source
@@ -24,12 +24,13 @@ _BODY = TypeAdapter(dict[str, JsonValue])
 _TYPE = TypeAdapter(Max255Str)
 
 
-def _handle_error(source: str, raw: bytes, cause: str):
+def _handle_error(source: str, raw: bytes, cause: str, sqlstate: str | None = None):
     logger.warning(
-        "source: %s, cause: %s, sha256: %s",
+        "source: %s, cause: %s, sha256: %s, sqlstate: %s",
         source,
         cause,
         hashlib.sha256(raw).hexdigest(),
+        sqlstate,
     )
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=cause)
 
@@ -84,6 +85,12 @@ async def ingest(
     session.add(event)
     try:
         await session.flush()
+    except DataError as exc:
+        await session.rollback()
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        raise _handle_error(
+            source_name, raw, "JSON body cannot be stored", sqlstate
+        ) from exc
     except IntegrityError:
         await session.rollback()
         existing = (
