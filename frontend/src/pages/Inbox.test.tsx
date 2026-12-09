@@ -3,7 +3,6 @@ import { handlers } from "../mocks/handlers/deliveries";
 import { http, HttpResponse } from "msw";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import "@testing-library/jest-dom/vitest";
 import { Inbox } from "./Inbox";
 import { wrapper } from "../test/test-utils";
 
