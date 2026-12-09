@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models import Delivery, DeliveryStatus
 from app.tasks import WorkerContext, deliver
+from tests.fakes import fake_rng
 
 
 async def test_successful_delivery(
@@ -79,6 +80,7 @@ async def test_failed_delivery(
                 {"client": worker_client, "sessionmaker": sessionmaker_factory},
             ),
             delivery_id=str(delivery_id),
+            rng=fake_rng,
         )
 
     async with sessionmaker_factory() as check:
@@ -123,6 +125,7 @@ async def test_timeout_delivery(
                 {"client": worker_client, "sessionmaker": sessionmaker_factory},
             ),
             delivery_id=str(delivery_id),
+            rng=fake_rng,
         )
 
     async with sessionmaker_factory() as check:
