@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from saq import Queue
 
 from app.config import settings
@@ -17,6 +20,18 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="webhook-hub", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(request: Request, exc: RequestValidationError):
+    errors = [
+        {k: v for k, v in error.items() if k != "input"} for error in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=jsonable_encoder({"detail": errors}),
+    )
+
 
 app.include_router(config.router)
 app.include_router(ingest.router)
