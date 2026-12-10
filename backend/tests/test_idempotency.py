@@ -43,3 +43,20 @@ async def test_missing_signature_rejected(client, source):
     )
     assert r.status_code == 401
     assert (await client.get("/events")).json()["items"] == []
+
+
+async def test_non_ascii_signature_rejected(client, source):
+    raw = json.dumps({"type": "x"}).encode()
+    wrong = await client.post(
+        f"/ingest/{source}",
+        content=raw,
+        headers={"X-Webhook-Signature": "bad-sig", "Content-Type": "application/json"},
+    )
+    r = await client.post(
+        f"/ingest/{source}",
+        content=raw,
+        headers={b"X-Webhook-Signature": b"\xe9"},
+    )
+    assert r.status_code == 401
+    assert r.json() == wrong.json()
+    assert (await client.get("/events")).json()["items"] == []

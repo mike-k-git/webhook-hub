@@ -19,3 +19,8 @@ def test_wrong_secret_fails():
 def test_missing_signature_fails():
     assert not verify(SECRET, BODY, None)
     assert not verify(SECRET, BODY, "")
+
+
+def test_non_ascii_signature_fails():
+    assert not verify(SECRET, BODY, "é")
+    assert not verify(SECRET, BODY, sign(SECRET, BODY)[:-1] + "é")

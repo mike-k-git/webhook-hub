@@ -9,4 +9,4 @@ def sign(secret: str, body: bytes) -> str:
 def verify(secret: str, body: bytes, provided: str | None) -> bool:
     if not provided:
         return False
-    return hmac.compare_digest(sign(secret, body), provided)
+    return hmac.compare_digest(sign(secret, body).encode(), provided.encode())
