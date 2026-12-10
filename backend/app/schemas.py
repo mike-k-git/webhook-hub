@@ -1,15 +1,19 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.models import DeliveryStatus
 
+NO_NUL = r"^[^\x00]*$"
+PgStr = Annotated[str, StringConstraints(pattern=NO_NUL)]
+PgStr255 = Annotated[str, StringConstraints(pattern=NO_NUL, max_length=255)]
+
 
 class SourceCreate(BaseModel):
-    name: str
-    signing_secret: str
+    name: PgStr255
+    signing_secret: PgStr
 
 
 class SourceRead(BaseModel):
@@ -35,9 +39,9 @@ class EventRead(BaseModel):
 
 
 class DestinationCreate(BaseModel):
-    name: str
-    url: str
-    signing_secret: str | None = None
+    name: PgStr255
+    url: PgStr
+    signing_secret: PgStr | None = None
     active: bool = True
 
 
