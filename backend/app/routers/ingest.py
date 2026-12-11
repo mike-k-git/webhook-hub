@@ -1,7 +1,7 @@
 import hashlib
 import logging
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, cast
 
 import pydantic_core
 from fastapi import APIRouter, Header, HTTPException, Request, Response, status
@@ -64,7 +64,7 @@ async def ingest(
     source_id = source.id
 
     try:
-        value = pydantic_core.from_json(raw)
+        value = cast(object, pydantic_core.from_json(raw))
     except ValueError as exc:
         raise _handle_error(source_name, raw, "invalid JSON body") from exc
     try:

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -23,10 +24,9 @@ app = FastAPI(title="webhook-hub", lifespan=lifespan)
 
 
 @app.exception_handler(RequestValidationError)
-async def request_validation_error(request: Request, exc: RequestValidationError):
-    errors = [
-        {k: v for k, v in error.items() if k != "input"} for error in exc.errors()
-    ]
+async def request_validation_error(_request: Request, exc: RequestValidationError):
+    exc_errors: Sequence[dict[str, object]] = exc.errors()
+    errors = [{k: v for k, v in error.items() if k != "input"} for error in exc_errors]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content=jsonable_encoder({"detail": errors}),
