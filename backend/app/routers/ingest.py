@@ -115,7 +115,7 @@ async def ingest(
     )
 
     now = datetime.now(UTC)
-    deliveries = []
+    deliveries: list[Delivery] = []
     for dest_id in destination_ids:
         delivery = Delivery(
             event_id=event.id, destination_id=dest_id, next_attempt_at=now
@@ -127,7 +127,7 @@ async def ingest(
 
     try:
         for delivery in deliveries:
-            await queue.enqueue("deliver", delivery_id=str(delivery.id))
+            _ = await queue.enqueue("deliver", delivery_id=str(delivery.id))
     except Exception:
         logger.warning("enqueue failed for event %s; sweeper will recover", event.id)
     return IngestAck(event_id=event.id)
