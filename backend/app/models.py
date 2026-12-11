@@ -18,6 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.schema import SchemaItem
 
 from app.db import Base
 
@@ -31,7 +32,7 @@ class DeliveryStatus(str, enum.Enum):
 
 
 class Source(Base):
-    __tablename__ = "sources"
+    __tablename__: str = "sources"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255), unique=True)
@@ -44,7 +45,7 @@ class Source(Base):
 
 
 class Destination(Base):
-    __tablename__ = "destinations"
+    __tablename__: str = "destinations"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255))
@@ -57,8 +58,8 @@ class Destination(Base):
 
 
 class Route(Base):
-    __tablename__ = "routes"
-    __table_args__ = (
+    __tablename__: str = "routes"
+    __table_args__: tuple[SchemaItem, ...] = (
         UniqueConstraint(
             "source_id", "destination_id", name="uq_routes_source_destination"
         ),
@@ -74,8 +75,8 @@ class Route(Base):
 
 
 class Event(Base):
-    __tablename__ = "events"
-    __table_args__ = (
+    __tablename__: str = "events"
+    __table_args__: tuple[SchemaItem, ...] = (
         UniqueConstraint(
             "source_id", "idempotency_key", name="uq_events_source_idempotency"
         ),
@@ -96,8 +97,10 @@ class Event(Base):
 
 
 class Delivery(Base):
-    __tablename__ = "deliveries"
-    __table_args__ = (Index("ix_deliveries_due", "status", "next_attempt_at"),)
+    __tablename__: str = "deliveries"
+    __table_args__: tuple[SchemaItem, ...] = (
+        Index("ix_deliveries_due", "status", "next_attempt_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id"), index=True)
@@ -124,7 +127,7 @@ class Delivery(Base):
 
 
 class DeliveryAttempt(Base):
-    __tablename__ = "delivery_attempts"
+    __tablename__: str = "delivery_attempts"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     delivery_id: Mapped[uuid.UUID] = mapped_column(
