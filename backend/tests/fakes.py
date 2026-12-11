@@ -52,7 +52,7 @@ def ctx(*, queue=None, client=None, sessionmaker=None) -> WorkerContext:
         worker_context["client"] = client
     if sessionmaker is not None:
         worker_context["sessionmaker"] = sessionmaker
-    return cast(WorkerContext, worker_context)
+    return cast(WorkerContext, cast(object, worker_context))
 
 
 def fail_result() -> DeliveryResult:
