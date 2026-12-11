@@ -3,6 +3,7 @@ import json
 import logging
 
 import pytest
+from fastapi import status
 from httpx import AsyncClient
 
 from app.deps import get_queue
@@ -316,3 +317,15 @@ async def test_ingest_accepts_idempotency_key_at_max_length(
     sig = _signature(raw)
     r = await client.post(f"/ingest/{source}", content=raw, headers=sig | key)
     assert r.status_code == 202
+
+
+async def test_ingest_rejects_nul_in_source_name(client: AsyncClient):
+    r = await client.post("/ingest/a%00b", content=b"{}")
+    assert r.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert r.json()["detail"][0]["loc"] == ["path", "source_name"]
+
+
+async def test_ingest_long_source_name_is_unknown(client: AsyncClient):
+    assert (
+        await client.post("/ingest/" + "a" * 256)
+    ).status_code == status.HTTP_404_NOT_FOUND

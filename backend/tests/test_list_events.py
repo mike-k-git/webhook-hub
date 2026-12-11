@@ -1,5 +1,8 @@
 from datetime import datetime
 
+from fastapi import status
+from httpx import AsyncClient
+
 from app.models import DeliveryStatus
 
 
@@ -126,3 +129,15 @@ async def test_invalid_cursor(client):
     r = await client.get("/events?cursor=fakecursor")
     assert r.status_code == 400
     assert r.json()["detail"] == "invalid cursor"
+
+
+async def test_source_filter_rejects_nul(client: AsyncClient):
+    r = await client.get("/events?source=a%00b")
+    assert r.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert r.json()["detail"][0]["loc"] == ["query", "source"]
+
+
+async def test_source_filter_long_name_is_unknown(client: AsyncClient):
+    r = await client.get("/events?source=" + "a" * 256)
+    assert r.status_code == status.HTTP_200_OK
+    assert r.json()["items"] == []
