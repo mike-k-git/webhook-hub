@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, cast
 
-from fastapi import Depends, Request
+from fastapi import Depends, FastAPI, Request
 from saq import Queue
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,7 +9,8 @@ from app.db import AsyncSessionLocal
 
 
 def get_queue(request: Request) -> Queue:
-    return request.app.state.queue
+    app = cast(FastAPI, request.app)
+    return cast(Queue, app.state.queue)
 
 
 QueueDep = Annotated[Queue, Depends(get_queue)]
