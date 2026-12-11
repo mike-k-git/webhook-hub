@@ -176,7 +176,7 @@ async def deliver(
         return
     elif not dst.active:
         async with ctx["sessionmaker"]() as session:
-            await session.execute(
+            _ = await session.execute(
                 update(Delivery)
                 .where(
                     and_(
@@ -285,7 +285,7 @@ async def sweep(ctx: WorkerContext) -> None:
         queue = ctx["worker"].queue
         for did in redispatch:
             try:
-                await queue.enqueue("deliver", delivery_id=str(did))
+                _ = await queue.enqueue("deliver", delivery_id=str(did))
             except Exception:
                 logger.exception("failed to enqueue delivery %s", did)
 
