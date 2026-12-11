@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
@@ -17,7 +17,7 @@ class SourceCreate(BaseModel):
 
 
 class SourceRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     name: str
@@ -29,7 +29,7 @@ class IngestAck(BaseModel):
 
 
 class EventRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     source_id: uuid.UUID
@@ -46,7 +46,7 @@ class DestinationCreate(BaseModel):
 
 
 class DestinationRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     name: str
@@ -65,7 +65,7 @@ class RouteCreate(BaseModel):
 
 
 class RouteRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     source_id: uuid.UUID
@@ -73,7 +73,7 @@ class RouteRead(BaseModel):
 
 
 class AttemptRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     attempt_number: int
     response_status: int | None = None
@@ -84,7 +84,7 @@ class AttemptRead(BaseModel):
 
 
 class DeliveryRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     destination_id: uuid.UUID
@@ -97,7 +97,7 @@ class DeliveryRead(BaseModel):
 
 
 class EventDetailRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     source_id: uuid.UUID
