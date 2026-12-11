@@ -2,6 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
+from pydantic import JsonValue
 from sqlalchemy import (
     DateTime,
     ForeignKey,
@@ -68,7 +69,7 @@ class Route(Base):
     destination_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("destinations.id"), index=True
     )
-    transform: Mapped[dict | None] = mapped_column(JSONB)
+    transform: Mapped[dict[str, JsonValue] | None] = mapped_column(JSONB)
     event_type_filter: Mapped[str | None] = mapped_column(String(255))
 
 
@@ -84,8 +85,8 @@ class Event(Base):
     source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), index=True)
     idempotency_key: Mapped[str] = mapped_column(String(255))
     event_type: Mapped[str | None] = mapped_column(String(255))
-    payload: Mapped[dict] = mapped_column(JSONB)
-    headers: Mapped[dict] = mapped_column(JSONB)
+    payload: Mapped[dict[str, JsonValue]] = mapped_column(JSONB)
+    headers: Mapped[dict[str, str]] = mapped_column(JSONB)
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

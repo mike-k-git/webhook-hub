@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
@@ -104,7 +104,7 @@ class EventDetailRead(BaseModel):
     event_type: str | None = None
     idempotency_key: str
     received_at: datetime
-    payload: dict[str, Any]
+    payload: dict[str, object]
     headers: dict[str, str]
     deliveries: list[DeliveryRead]
 

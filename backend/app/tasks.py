@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Awaitable, Callable
 
 import httpx
+from pydantic import JsonValue
 from saq import CronJob, Queue
 from saq.types import Context, SettingsDict
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
@@ -39,7 +40,7 @@ class DeliverySnapshot:
     destination_id: uuid.UUID
     event_id: uuid.UUID
     url: str
-    payload: dict
+    payload: dict[str, JsonValue]
 
 
 SendFn = Callable[[httpx.AsyncClient, DeliverySnapshot], Awaitable[DeliveryResult]]
