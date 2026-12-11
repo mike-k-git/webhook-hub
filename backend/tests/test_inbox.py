@@ -1,5 +1,9 @@
 from datetime import datetime
 
+import pytest
+from fastapi import status
+from httpx import AsyncClient
+
 from app.models import DeliveryStatus
 
 
@@ -72,3 +76,10 @@ async def test_inbox_sort(client, make_event):
     assert len(r) == 2
     assert r[0]["event"]["idempotency_key"] == "k2"
     assert r[1]["event"]["idempotency_key"] == "k1"
+
+
+@pytest.mark.parametrize("limit", (0, -1))
+async def test_inbox_rejects_limit_below_one(client: AsyncClient, limit: int):
+    assert (
+        await client.get(f"/deliveries/dead_letter?limit={limit}")
+    ).status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

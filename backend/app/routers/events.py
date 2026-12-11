@@ -23,7 +23,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 @router.get("", response_model=EventListResponse)
 async def list_events(
     session: SessionDep,
-    limit: Annotated[int, Query(le=200)] = 50,
+    limit: Annotated[int, Query(le=200, ge=1)] = 50,
     cursor: str | None = None,
     source: PgStr | None = None,
     delivery_status: Annotated[DeliveryStatus | None, Query(alias="status")] = None,

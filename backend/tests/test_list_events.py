@@ -1,5 +1,6 @@
 from datetime import datetime
 
+import pytest
 from fastapi import status
 from httpx import AsyncClient
 
@@ -141,3 +142,13 @@ async def test_source_filter_long_name_is_unknown(client: AsyncClient):
     r = await client.get("/events?source=" + "a" * 256)
     assert r.status_code == status.HTTP_200_OK
     assert r.json()["items"] == []
+
+
+@pytest.mark.parametrize("limit", [0, -1, -2])
+async def test_events_rejects_limit_below_one(
+    client: AsyncClient, make_event, limit: int
+):
+    await make_event(received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"))
+    assert (
+        await client.get(f"/events?limit={limit}")
+    ).status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

@@ -113,3 +113,19 @@ def test_each_string_input_holds_the_pattern():
     ]
     assert missing == []
     assert exempt <= {name for name, _ in strings}
+
+
+def test_each_integer_parameter_holds_a_minimum():
+    doc = cast(Schema, app.openapi())
+    integers = [
+        (name, schema)
+        for name, schema in _inputs(doc)
+        if any(variant.get("type") == "integer" for variant in _variants(schema))
+    ]
+    missing = [
+        name
+        for name, schema in integers
+        if not any("minimum" in variant for variant in _variants(schema))
+    ]
+    assert missing == []
+    assert len(integers) > 0

@@ -59,7 +59,7 @@ async def replay(delivery_id: uuid.UUID, session: SessionDep, queue: QueueDep):
 @router.get("/dead_letter", response_model=list[DeliveryInboxItem])
 async def inbox(
     session: SessionDep,
-    limit: Annotated[int, Query(le=200)] = 50,
+    limit: Annotated[int, Query(le=200, ge=1)] = 50,
 ) -> list[DeliveryInboxItem]:
     deliveries = (
         (
