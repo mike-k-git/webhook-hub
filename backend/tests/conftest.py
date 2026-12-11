@@ -73,8 +73,8 @@ SECRET = "secret_test"
 @pytest.fixture
 def signed():
     def _make(
-        body: dict, *, secret: str = SECRET, key: str | None = None
-    ) -> tuple[bytes, dict]:
+        body: dict[str, object], *, secret: str = SECRET, key: str | None = None
+    ) -> tuple[bytes, dict[str, str]]:
         raw = json.dumps(body).encode()
         headers = {
             "X-Webhook-Signature": sign(secret, raw),

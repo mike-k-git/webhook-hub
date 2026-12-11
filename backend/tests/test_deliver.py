@@ -1,14 +1,13 @@
 import json
 from datetime import UTC, datetime
-from typing import cast
 
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.models import Delivery, DeliveryStatus
-from app.tasks import WorkerContext, deliver
-from tests.fakes import fake_rng
+from app.tasks import deliver
+from tests.fakes import ctx, fake_rng
 
 
 async def test_successful_delivery(
@@ -32,10 +31,7 @@ async def test_successful_delivery(
 
     async with httpx.AsyncClient() as worker_client:
         await deliver(
-            cast(
-                WorkerContext,
-                {"client": worker_client, "sessionmaker": sessionmaker_factory},
-            ),
+            ctx(client=worker_client, sessionmaker=sessionmaker_factory),
             delivery_id=str(delivery_id),
         )
 
@@ -75,10 +71,7 @@ async def test_failed_delivery(
 
     async with httpx.AsyncClient() as worker_client:
         await deliver(
-            cast(
-                WorkerContext,
-                {"client": worker_client, "sessionmaker": sessionmaker_factory},
-            ),
+            ctx(client=worker_client, sessionmaker=sessionmaker_factory),
             delivery_id=str(delivery_id),
             rng=fake_rng,
         )
@@ -120,10 +113,7 @@ async def test_timeout_delivery(
 
     async with httpx.AsyncClient() as worker_client:
         await deliver(
-            cast(
-                WorkerContext,
-                {"client": worker_client, "sessionmaker": sessionmaker_factory},
-            ),
+            ctx(client=worker_client, sessionmaker=sessionmaker_factory),
             delivery_id=str(delivery_id),
             rng=fake_rng,
         )
