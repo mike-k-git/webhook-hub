@@ -2,9 +2,9 @@ import datetime as dt
 import logging
 import random
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Awaitable, Callable
 
 import httpx
 from pydantic import JsonValue
@@ -125,8 +125,10 @@ async def deliver(
         if row is None:
             return
 
-        dst = await session.get(Destination, row.destination_id)
-        event = await session.get(Event, row.event_id)
+        attempt_count, destination_id, event_id = row
+
+        dst = await session.get(Destination, destination_id)
+        event = await session.get(Event, event_id)
 
         await session.commit()
 
@@ -134,8 +136,8 @@ async def deliver(
         logger.error(
             "delivery %s references missing dst=%s event=%s",
             event_delivery_id,
-            row.destination_id,
-            row.event_id,
+            destination_id,
+            event_id,
         )
         async with ctx["sessionmaker"]() as session:
             synthetic_attempt = DeliveryAttempt(
@@ -194,9 +196,9 @@ async def deliver(
         return
 
     snapshot = DeliverySnapshot(
-        attempt_count=row.attempt_count,
-        destination_id=row.destination_id,
-        event_id=row.event_id,
+        attempt_count=attempt_count,
+        destination_id=destination_id,
+        event_id=event_id,
         url=dst.url,
         payload=event.payload,
     )
@@ -226,7 +228,7 @@ async def deliver(
                 locked_until=None,
             ).returning(Delivery.id)
         else:
-            n = row.attempt_count
+            n = attempt_count
             new_count = n + 1
             if new_count >= app_settings.max_attempts:
                 stmt = stmt.values(
