@@ -11,7 +11,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 
 from app.deps import QueueDep, SessionDep
 from app.models import Delivery, Event, Route, Source
-from app.schemas import IngestAck
+from app.schemas import IngestAck, PgStr
 from app.security import verify
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
@@ -41,7 +41,7 @@ def _handle_error(source: str, raw: bytes, cause: str, sqlstate: str | None = No
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def ingest(
-    source_name: str,
+    source_name: PgStr,
     request: Request,
     session: SessionDep,
     queue: QueueDep,

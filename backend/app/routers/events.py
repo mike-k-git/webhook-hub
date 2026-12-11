@@ -13,6 +13,7 @@ from app.schemas import (
     EventDetailRead,
     EventListItem,
     EventListResponse,
+    PgStr,
     RollupRead,
 )
 
@@ -24,7 +25,7 @@ async def list_events(
     session: SessionDep,
     limit: Annotated[int, Query(le=200)] = 50,
     cursor: str | None = None,
-    source: str | None = None,
+    source: PgStr | None = None,
     delivery_status: Annotated[DeliveryStatus | None, Query(alias="status")] = None,
 ) -> EventListResponse:
 
