@@ -1,10 +1,12 @@
-from datetime import datetime
+import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import status
 from httpx import AsyncClient
 
 from app.models import DeliveryStatus
+from app.pagination import encode_cursor
 
 
 async def test_events_list_pagination(client, make_event):
@@ -152,3 +154,20 @@ async def test_events_rejects_limit_below_one(
     assert (
         await client.get(f"/events?limit={limit}")
     ).status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+@pytest.mark.parametrize(
+    "ts",
+    [
+        datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=23, minutes=59))),
+        datetime(
+            9999, 12, 31, 23, 59, 59, tzinfo=timezone(-timedelta(hours=23, minutes=59))
+        ),
+    ],
+    ids=["year 1 +23:59", "year 9999 -23:59"],
+)
+async def test_cursor_outside_utc_range(client: AsyncClient, ts: datetime):
+    token = encode_cursor(ts, uuid.UUID("e43109e8-dc22-4d3d-94fd-a9d116120475"))
+    r = await client.get(f"/events?cursor={token}")
+    assert r.status_code == status.HTTP_400_BAD_REQUEST
+    assert r.json()["detail"] == "invalid cursor"

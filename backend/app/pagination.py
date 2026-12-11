@@ -1,7 +1,7 @@
 import base64
 import re
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 
 class CursorError(Exception):
@@ -20,7 +20,13 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
     try:
         raw = base64.b64decode(token, altchars=b"-_", validate=True).decode()
         ts_str, id_str = raw.split("|", 1)
-        cursor_ts, cursor_id = datetime.fromisoformat(ts_str), uuid.UUID(id_str)
-    except ValueError as exc:
+        ts = datetime.fromisoformat(ts_str)
+        if ts.utcoffset() is None:
+            raise CursorError
+        cursor_ts, cursor_id = (
+            ts.astimezone(UTC),
+            uuid.UUID(id_str),
+        )
+    except (ValueError, OverflowError) as exc:
         raise CursorError from exc
     return cursor_ts, cursor_id
