@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
@@ -14,10 +15,16 @@ from app.tasks import (
     deliver,
     sweep,
 )
+from tests.conftest import Signed
 from tests.fakes import FakeQueue, ctx, send_fn
 
 
-async def test_retry_loop(client, source, sessionmaker_factory, signed):
+async def test_retry_loop(
+    client: httpx.AsyncClient,
+    source: str,
+    sessionmaker_factory: async_sessionmaker[AsyncSession],
+    signed: Signed,
+):
     src_id = (await client.get("/sources")).json()[0]["id"]
     dst = (
         await client.post(
@@ -29,11 +36,9 @@ async def test_retry_loop(client, source, sessionmaker_factory, signed):
             },
         )
     ).json()["id"]
-
     await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst}"}
     )
-
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
@@ -43,7 +48,6 @@ async def test_retry_loop(client, source, sessionmaker_factory, signed):
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
     event_details = r2.json()
-
     results: list[DeliveryResult] = [
         DeliveryResult(
             success=False,
@@ -61,14 +65,12 @@ async def test_retry_loop(client, source, sessionmaker_factory, signed):
         ),
     ]
     calls: list[DeliverySnapshot] = []
-
     async with httpx.AsyncClient() as worker_client:
         await deliver(
             ctx(client=worker_client, sessionmaker=sessionmaker_factory),
             delivery_id=str(event_details["deliveries"][0]["id"]),
             send_fn=send_fn(results, calls),
         )
-
     async with sessionmaker_factory() as check:
         updated_delivery = (
             await check.execute(
@@ -77,13 +79,11 @@ async def test_retry_loop(client, source, sessionmaker_factory, signed):
                 .options(selectinload(Delivery.attempts))
             )
         ).scalar_one()
-
         assert updated_delivery.status == DeliveryStatus.failed
         assert updated_delivery.attempt_count == 1
         assert len(updated_delivery.attempts) == 1
         assert len(calls) == 1
         assert len(results) == 1
-
     async with sessionmaker_factory() as check:
         await check.execute(
             update(Delivery)
@@ -94,25 +94,19 @@ async def test_retry_loop(client, source, sessionmaker_factory, signed):
             .where(Delivery.id == event_details["deliveries"][0]["id"])
         )
         await check.commit()
-
     c = ctx(queue=q, sessionmaker=sessionmaker_factory)
-
     before = len(q.enqueued)
-
     await sweep(c)
-
     assert len(q.enqueued) == before + 1
     assert event_details["deliveries"][0]["id"] in {
         e["delivery_id"] for e in q.enqueued
     }
-
     async with httpx.AsyncClient() as worker_client:
         await deliver(
             ctx(client=worker_client, sessionmaker=sessionmaker_factory),
             delivery_id=str(event_details["deliveries"][0]["id"]),
             send_fn=send_fn(results, calls),
         )
-
     async with sessionmaker_factory() as check:
         updated_delivery = (
             await check.execute(
@@ -121,7 +115,6 @@ async def test_retry_loop(client, source, sessionmaker_factory, signed):
                 .options(selectinload(Delivery.attempts))
             )
         ).scalar_one()
-
         assert updated_delivery.status == DeliveryStatus.succeeded
         assert updated_delivery.attempt_count == 2
         assert len(updated_delivery.attempts) == 2
