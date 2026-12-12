@@ -12,7 +12,7 @@ from tests.payloads import DeliveryInboxItemResponseBody, read
 async def test_inbox_returns_only_dead_letter_deliveries(
     client: AsyncClient, make_event: MakeEvent
 ):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(
             DeliveryStatus.succeeded,
@@ -20,7 +20,7 @@ async def test_inbox_returns_only_dead_letter_deliveries(
             DeliveryStatus.dead_letter,
         ),
     )
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
     r = await client.get("/deliveries/dead_letter")
@@ -31,15 +31,15 @@ async def test_inbox_returns_only_dead_letter_deliveries(
 
 
 async def test_empty_inbox(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
         statuses=(DeliveryStatus.delivering,),
     )
-    await make_event(
+    _ = await make_event(
         statuses=(DeliveryStatus.pending,),
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
-    await make_event(
+    _ = await make_event(
         statuses=(DeliveryStatus.delivering,),
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
@@ -49,11 +49,11 @@ async def test_empty_inbox(client: AsyncClient, make_event: MakeEvent):
 
 
 async def test_inbox_limit(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
         statuses=(DeliveryStatus.dead_letter,),
     )
-    await make_event(
+    _ = await make_event(
         statuses=(DeliveryStatus.dead_letter,),
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
@@ -63,11 +63,11 @@ async def test_inbox_limit(client: AsyncClient, make_event: MakeEvent):
 
 
 async def test_inbox_sort(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
         statuses=(DeliveryStatus.dead_letter,),
     )
-    await make_event(
+    _ = await make_event(
         statuses=(DeliveryStatus.dead_letter,),
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )

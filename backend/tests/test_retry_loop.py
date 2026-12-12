@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fastapi import status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -42,9 +43,10 @@ async def test_retry_loop(
         },
     )
     dst = read(r, DestinationResponseBody)["id"]
-    await client.post(
+    r = await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst}"}
     )
+    assert r.status_code == status.HTTP_201_CREATED
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
@@ -91,7 +93,7 @@ async def test_retry_loop(
         assert len(calls) == 1
         assert len(results) == 1
     async with sessionmaker_factory() as check:
-        await check.execute(
+        _ = await check.execute(
             update(Delivery)
             .values(
                 next_attempt_at=datetime.now(UTC)

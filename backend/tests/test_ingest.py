@@ -52,7 +52,7 @@ async def test_ingest_unknown_source(client: AsyncClient):
     assert r.status_code == 404
 
 
-async def _setup_routes(client: AsyncClient, _source: str):
+async def _setup_routes(client: AsyncClient):
     src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
     dst = read(
         await client.post(
@@ -76,16 +76,18 @@ async def _setup_routes(client: AsyncClient, _source: str):
         ),
         DestinationResponseBody,
     )["id"]
-    await client.post(
+    r = await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst}"}
     )
-    await client.post(
+    assert r.status_code == status.HTTP_201_CREATED
+    r = await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst2}"}
     )
+    assert r.status_code == status.HTTP_201_CREATED
 
 
 async def test_ingest_enqueue(client: AsyncClient, source: str, signed: Signed):
-    await _setup_routes(client, source)
+    await _setup_routes(client)
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
@@ -103,7 +105,7 @@ async def test_ingest_enqueue(client: AsyncClient, source: str, signed: Signed):
 
 
 async def test_ingest_failed_enqueue(client: AsyncClient, source: str, signed: Signed):
-    await _setup_routes(client, source)
+    await _setup_routes(client)
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     q = FakeRaisingQueue(fail_for=set(), fail_all=True)
     app.dependency_overrides[get_queue] = lambda: q
@@ -122,7 +124,7 @@ async def test_ingest_failed_enqueue(client: AsyncClient, source: str, signed: S
 async def test_ingest_no_enqueue_on_duplicate(
     client: AsyncClient, source: str, signed: Signed
 ):
-    await _setup_routes(client, source)
+    await _setup_routes(client)
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q

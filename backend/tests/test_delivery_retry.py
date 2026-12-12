@@ -135,7 +135,8 @@ async def test_fence_drops_stale_finalize(
         attempt_count=0,
         next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
     )
-    a_calls, b_calls = [], []
+    a_calls: list[DeliverySnapshot] = []
+    b_calls: list[DeliverySnapshot] = []
     async with httpx.AsyncClient() as client:
         await deliver(
             ctx(client=client, sessionmaker=sessionmaker_factory),
@@ -165,7 +166,8 @@ async def test_fence_orphaned_double_dispatch(
         attempt_count=1,
         next_attempt_at=datetime.now(UTC) - timedelta(seconds=settings.lease),
     )
-    a_calls, b_calls = [], []
+    a_calls: list[DeliverySnapshot] = []
+    b_calls: list[DeliverySnapshot] = []
     async with httpx.AsyncClient() as client:
         await deliver(
             ctx(client=client, sessionmaker=sessionmaker_factory),
@@ -196,8 +198,8 @@ async def test_missing_destination_flips_to_dead_letter(
         next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
     )
     async with sessionmaker_factory() as s:
-        await s.execute(text("SET LOCAL session_replication_role = replica"))
-        await s.execute(
+        _ = await s.execute(text("SET LOCAL session_replication_role = replica"))
+        _ = await s.execute(
             delete(Destination).where(Destination.id == delivery.destination_id)
         )
         await s.commit()
@@ -237,7 +239,7 @@ async def test_destination_is_not_active(
         next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
     )
     async with sessionmaker_factory() as s:
-        await s.execute(
+        _ = await s.execute(
             update(Destination)
             .where(Destination.id == delivery.destination_id)
             .values(active=False)

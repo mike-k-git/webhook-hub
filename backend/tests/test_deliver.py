@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime
+from typing import cast
 
 import httpx
 import respx
@@ -28,7 +29,7 @@ async def test_successful_delivery(
             select(Delivery.id).where(Delivery.event_id == event.id)
         )
     ).scalar_one()
-    respx_mock.route(method="POST", host="t.test").mock(
+    _ = respx_mock.route(method="POST", host="t.test").mock(
         return_value=httpx.Response(200, text="ok")
     )
     async with httpx.AsyncClient() as worker_client:
@@ -65,7 +66,7 @@ async def test_failed_delivery(
             select(Delivery.id).where(Delivery.event_id == event.id)
         )
     ).scalar_one()
-    respx_mock.route(method="POST", host="t.test").mock(
+    _ = respx_mock.route(method="POST", host="t.test").mock(
         return_value=httpx.Response(500, text="err")
     )
     async with httpx.AsyncClient() as worker_client:
@@ -105,7 +106,7 @@ async def test_timeout_delivery(
             select(Delivery.id).where(Delivery.event_id == event.id)
         )
     ).scalar_one()
-    respx_mock.route(method="POST", host="t.test").mock(
+    _ = respx_mock.route(method="POST", host="t.test").mock(
         side_effect=httpx.TimeoutException
     )
     async with httpx.AsyncClient() as worker_client:
@@ -130,6 +131,6 @@ async def test_timeout_delivery(
         assert delivery.attempt_count == 1
         assert len(delivery.attempts) == 1
         assert delivery.attempts[0].error is not None
-        call = respx_mock.calls[0]
+        call = cast(respx.models.Call, respx_mock.calls[0])
         assert str(call.request.url) == delivery.destination.url
         assert json.loads(call.request.content) == event.payload

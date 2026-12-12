@@ -1,4 +1,5 @@
 import pytest
+from fastapi import status
 from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,8 +23,10 @@ async def test_fanout_one_delivery_per_route(
     d1 = read(r, DestinationResponseBody)["id"]
     r = await client.post("/destinations", json={"name": "d2", "url": "http://b.test"})
     d2 = read(r, DestinationResponseBody)["id"]
-    await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
-    await client.post("/routes", json={"source_id": src_id, "destination_id": d2})
+    r = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
+    assert r.status_code == status.HTTP_201_CREATED
+    r = await client.post("/routes", json={"source_id": src_id, "destination_id": d2})
+    assert r.status_code == status.HTTP_201_CREATED
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
@@ -34,11 +37,13 @@ async def test_duplicate_event_adds_no_deliveries(
     client: AsyncClient, source: str, signed: Signed, db_session: AsyncSession
 ):
     src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
-    r = await client.post("destinations", json={"name": "d1", "url": "http://a.test"})
+    r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
     d1 = read(r, DestinationResponseBody)["id"]
-    await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
+    r = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
+    assert r.status_code == status.HTTP_201_CREATED
     raw, headers = signed({"type": "x"}, key="evt_1")
-    await client.post(f"/ingest/{source}", content=raw, headers=headers)
+    r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
+    assert r.status_code == status.HTTP_202_ACCEPTED
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r2.status_code == 200
     assert await _delivery_count(db_session) == 1

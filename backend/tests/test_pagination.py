@@ -18,36 +18,36 @@ def test_cursor_round_trip():
 
 def test_decode_empty_string():
     with pytest.raises(CursorError):
-        decode_cursor("")
+        _ = decode_cursor("")
 
 
 def test_decode_invalid_base64():
     with pytest.raises(CursorError):
-        decode_cursor(
+        _ = decode_cursor(
             "2019-05-18T15:17:08.132263+00:00%|e43109e8-dc22-4d3d-94fd-a9d116120475"
         )
 
 
 def test_decode_no_separator():
     with pytest.raises(CursorError):
-        decode_cursor(
+        _ = decode_cursor(
             "2019-05-18T15:17:08.132263+00:00e43109e8-dc22-4d3d-94fd-a9d116120475"
         )
 
 
 def test_decode_invalid_character():
     with pytest.raises(CursorError):
-        decode_cursor(TOKEN[:8] + "!" + TOKEN[8:])
+        _ = decode_cursor(TOKEN[:8] + "!" + TOKEN[8:])
 
 
 def test_decode_missing_padding():
     with pytest.raises(CursorError):
-        decode_cursor(TOKEN.rstrip("="))
+        _ = decode_cursor(TOKEN.rstrip("="))
 
 
 def test_decode_standard_alphabet():
     with pytest.raises(CursorError):
-        decode_cursor("+" + TOKEN[1:])
+        _ = decode_cursor("+" + TOKEN[1:])
 
 
 @pytest.mark.parametrize(
@@ -62,9 +62,9 @@ def test_decode_standard_alphabet():
 )
 def test_decode_timestamp_outside_utc_range(ts: datetime):
     with pytest.raises(CursorError):
-        decode_cursor(encode_cursor(ts, EVENT_ID))
+        _ = decode_cursor(encode_cursor(ts, EVENT_ID))
 
 
 def test_decode_timestamp_without_offset():
     with pytest.raises(CursorError):
-        decode_cursor(encode_cursor(datetime(2026, 1, 1), EVENT_ID))
+        _ = decode_cursor(encode_cursor(datetime(2026, 1, 1), EVENT_ID))
