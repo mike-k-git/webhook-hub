@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Delivery
 from tests.conftest import Signed
+from tests.payloads import DestinationResponseBody, SourceResponseBody, read
 
 
 async def _delivery_count(db_session: AsyncSession) -> int:
@@ -16,13 +17,11 @@ async def _delivery_count(db_session: AsyncSession) -> int:
 async def test_fanout_one_delivery_per_route(
     client: AsyncClient, source: str, signed: Signed, db_session: AsyncSession
 ):
-    src_id = (await client.get("/sources")).json()[0]["id"]
-    d1 = (
-        await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
-    ).json()["id"]
-    d2 = (
-        await client.post("/destinations", json={"name": "d2", "url": "http://b.test"})
-    ).json()["id"]
+    src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
+    r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
+    d1 = read(r, DestinationResponseBody)["id"]
+    r = await client.post("/destinations", json={"name": "d2", "url": "http://b.test"})
+    d2 = read(r, DestinationResponseBody)["id"]
     await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
     await client.post("/routes", json={"source_id": src_id, "destination_id": d2})
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
@@ -34,10 +33,9 @@ async def test_fanout_one_delivery_per_route(
 async def test_duplicate_event_adds_no_deliveries(
     client: AsyncClient, source: str, signed: Signed, db_session: AsyncSession
 ):
-    src_id = (await client.get("/sources")).json()[0]["id"]
-    d1 = (
-        await client.post("destinations", json={"name": "d1", "url": "http://a.test"})
-    ).json()["id"]
+    src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
+    r = await client.post("destinations", json={"name": "d1", "url": "http://a.test"})
+    d1 = read(r, DestinationResponseBody)["id"]
     await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
     raw, headers = signed({"type": "x"}, key="evt_1")
     await client.post(f"/ingest/{source}", content=raw, headers=headers)
@@ -57,10 +55,9 @@ async def test_no_routes_no_deliveries(
 
 @pytest.mark.usefixtures("source")
 async def test_duplicate_route_rejected(client: AsyncClient):
-    src_id = (await client.get("/sources")).json()[0]["id"]
-    d1 = (
-        await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
-    ).json()["id"]
+    src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
+    r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
+    d1 = read(r, DestinationResponseBody)["id"]
     r1 = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
     assert r1.status_code == 201
     r2 = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
@@ -68,9 +65,8 @@ async def test_duplicate_route_rejected(client: AsyncClient):
 
 
 async def test_deactivate_destination(client: AsyncClient):
-    d = (
-        await client.post("/destinations", json={"name": "d", "url": "http://a.test"})
-    ).json()
+    r = await client.post("/destinations", json={"name": "d", "url": "http://a.test"})
+    d = read(r, DestinationResponseBody)
     assert d["active"] is True
     r = await client.patch(f"/destinations/{d['id']}", json={"active": False})
     assert r.status_code == 200

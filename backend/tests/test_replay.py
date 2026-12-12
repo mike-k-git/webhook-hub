@@ -12,6 +12,7 @@ from app.models import Delivery, DeliveryStatus, Event
 from app.tasks import deliver
 from tests.conftest import MakeDelivery
 from tests.fakes import FakeRaisingQueue, ctx, fail_result, ok_result, send_fn
+from tests.payloads import DestinationResponseBody, read
 
 
 async def test_replay_accepted(
@@ -145,9 +146,8 @@ async def test_routes_snapshot(
         event = (
             await s.execute(select(Event).where(Event.id == d.event_id))
         ).scalar_one()
-    dst = (
-        await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
-    ).json()["id"]
+    r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
+    dst = read(r, DestinationResponseBody)["id"]
     await client.post(
         "/routes", json={"source_id": str(event.source_id), "destination_id": dst}
     )

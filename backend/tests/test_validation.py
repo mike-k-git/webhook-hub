@@ -41,13 +41,20 @@ async def test_422_does_not_copy_input(
     headers = {"Content-Type": content_type}
     r = await client.post("/routes", content=raw, headers=headers)
     assert r.status_code == 422
-    detail = r.json()["detail"]
-    assert detail[0]["loc"] == loc
-    schema = app.openapi()["components"]["schemas"]["ValidationError"]
+    detail = _obj(cast(JsonValue, r.json()))["detail"]
+    assert isinstance(detail, list)
+    assert _obj(detail[0])["loc"] == loc
+    validation_error = _obj(
+        _obj(_obj(_obj(cast(Schema, app.openapi()))["components"])["schemas"])[
+            "ValidationError"
+        ]
+    )
+    assert isinstance(validation_error["required"], list)
     for error in detail:
+        error = _obj(error)
         assert "input" not in error
-        assert set(schema["required"]) <= set(error)
-        assert set(error) <= set(schema["properties"])
+        assert set(validation_error["required"]) <= set(error)
+        assert set(error) <= set(_obj(validation_error["properties"]))
 
 
 type Schema = dict[str, JsonValue]

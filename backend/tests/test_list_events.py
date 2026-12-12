@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from app.models import DeliveryStatus
 from app.pagination import encode_cursor
 from tests.conftest import MakeEvent
+from tests.payloads import EventListResponseBody, SourceResponseBody, read
 
 
 async def test_events_list_pagination(client: AsyncClient, make_event: MakeEvent):
@@ -20,21 +21,18 @@ async def test_events_list_pagination(client: AsyncClient, make_event: MakeEvent
     await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
-    r = (
-        await client.get(
-            "/events?limit=2",
-        )
-    ).json()
-    assert r["next_cursor"] is not None
-    assert len(r["items"]) == 2
-    r2 = (await client.get(f"/events?limit=2&cursor={r['next_cursor']}")).json()
-    assert r2["next_cursor"] is None
-    assert len(r2["items"]) == 1
-    ids1 = {i["id"] for i in r["items"]}
-    ids2 = {i["id"] for i in r2["items"]}
+    events_1 = read(await client.get("/events?limit=2"), EventListResponseBody)
+    assert events_1["next_cursor"] is not None
+    assert len(events_1["items"]) == 2
+    r = await client.get(f"/events?limit=2&cursor={events_1['next_cursor']}")
+    events_2 = read(r, EventListResponseBody)
+    assert events_2["next_cursor"] is None
+    assert len(events_2["items"]) == 1
+    ids1 = {i["id"] for i in events_1["items"]}
+    ids2 = {i["id"] for i in events_2["items"]}
     assert ids1.isdisjoint(ids2)
     assert len(ids1 | ids2) == 3
-    assert r["items"][0]["received_at"] == "2011-11-03T20:05:23Z"
+    assert events_1["items"][0]["received_at"] == "2011-11-03T20:05:23Z"
 
 
 async def test_events_rollups(client: AsyncClient, make_event: MakeEvent):
@@ -49,18 +47,23 @@ async def test_events_rollups(client: AsyncClient, make_event: MakeEvent):
     await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
-    r = (await client.get("/events")).json()
-    assert r["next_cursor"] is None
-    assert len(r["items"]) == 2
-    assert r["items"][0]["rollup"]["total"] == 3
-    assert r["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.succeeded] == 2
-    assert r["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.dead_letter] == 1
-    assert r["items"][1]["rollup"]["total"] == 0
-    assert r["items"][1]["rollup"]["counts_by_status"] == {}
+    events = read(await client.get("/events"), EventListResponseBody)
+    assert events["next_cursor"] is None
+    assert len(events["items"]) == 2
+    assert events["items"][0]["rollup"]["total"] == 3
+    assert (
+        events["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.succeeded] == 2
+    )
+    assert (
+        events["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.dead_letter]
+        == 1
+    )
+    assert events["items"][1]["rollup"]["total"] == 0
+    assert events["items"][1]["rollup"]["counts_by_status"] == {}
 
 
 async def test_filter_source(client: AsyncClient, make_event: MakeEvent, source: str):
-    src_id = (await client.get("/sources")).json()[0]["id"]
+    src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
     await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(
@@ -70,7 +73,7 @@ async def test_filter_source(client: AsyncClient, make_event: MakeEvent, source:
         ),
     )
     await make_event(
-        source_id=src_id,
+        source_id=uuid.UUID(src_id),
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(
             DeliveryStatus.succeeded,
@@ -78,9 +81,9 @@ async def test_filter_source(client: AsyncClient, make_event: MakeEvent, source:
             DeliveryStatus.dead_letter,
         ),
     )
-    r = (await client.get(f"/events?source={source}")).json()
-    assert r["next_cursor"] is None
-    assert len(r["items"]) == 1
+    events = read(await client.get(f"/events?source={source}"), EventListResponseBody)
+    assert events["next_cursor"] is None
+    assert len(events["items"]) == 1
 
 
 async def test_filter_delivery_status(client: AsyncClient, make_event: MakeEvent):
@@ -92,12 +95,17 @@ async def test_filter_delivery_status(client: AsyncClient, make_event: MakeEvent
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(DeliveryStatus.delivering,),
     )
-    r = (await client.get(f"/events?status={DeliveryStatus.succeeded.value}")).json()
-    assert r["next_cursor"] is None
-    assert len(r["items"]) == 1
-    assert r["items"][0]["rollup"]["total"] == 2
-    assert r["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.succeeded] == 1
-    assert r["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.delivering] == 1
+    r = await client.get(f"/events?status={DeliveryStatus.succeeded.value}")
+    events = read(r, EventListResponseBody)
+    assert events["next_cursor"] is None
+    assert len(events["items"]) == 1
+    assert events["items"][0]["rollup"]["total"] == 2
+    assert (
+        events["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.succeeded] == 1
+    )
+    assert (
+        events["items"][0]["rollup"]["counts_by_status"][DeliveryStatus.delivering] == 1
+    )
 
 
 async def test_unknown_source(client: AsyncClient, make_event: MakeEvent):
@@ -105,9 +113,10 @@ async def test_unknown_source(client: AsyncClient, make_event: MakeEvent):
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(DeliveryStatus.succeeded, DeliveryStatus.delivering),
     )
-    r = (await client.get("/events?source=test_unknown_source")).json()
-    assert r["next_cursor"] is None
-    assert len(r["items"]) == 0
+    r = await client.get("/events?source=test_unknown_source")
+    events = read(r, EventListResponseBody)
+    assert events["next_cursor"] is None
+    assert len(events["items"]) == 0
 
 
 async def test_invalid_cursor(client: AsyncClient):

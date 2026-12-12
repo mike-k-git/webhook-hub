@@ -17,6 +17,13 @@ from app.tasks import (
 )
 from tests.conftest import Signed
 from tests.fakes import FakeQueue, ctx, send_fn
+from tests.payloads import (
+    DestinationResponseBody,
+    EventDetailResponseBody,
+    IngestAckResponseBody,
+    SourceResponseBody,
+    read,
+)
 
 
 async def test_retry_loop(
@@ -25,17 +32,16 @@ async def test_retry_loop(
     sessionmaker_factory: async_sessionmaker[AsyncSession],
     signed: Signed,
 ):
-    src_id = (await client.get("/sources")).json()[0]["id"]
-    dst = (
-        await client.post(
-            "/destinations",
-            json={
-                "name": "test_dst",
-                "url": "http://localhost:8000/docs/",
-                "signing_secret": "secret",
-            },
-        )
-    ).json()["id"]
+    src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
+    r = await client.post(
+        "/destinations",
+        json={
+            "name": "test_dst",
+            "url": "http://localhost:8000/docs/",
+            "signing_secret": "secret",
+        },
+    )
+    dst = read(r, DestinationResponseBody)["id"]
     await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst}"}
     )
@@ -44,10 +50,10 @@ async def test_retry_loop(
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
-    event_details = r2.json()
+    event_details = read(r2, EventDetailResponseBody)
     results: list[DeliveryResult] = [
         DeliveryResult(
             success=False,
