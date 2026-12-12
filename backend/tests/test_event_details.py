@@ -1,3 +1,4 @@
+from fastapi import status
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +30,8 @@ async def test_delivery_and_attempts_in_response(
     src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
     r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
     d1 = read(r, DestinationResponseBody)["id"]
-    await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
+    r = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
+    assert r.status_code == status.HTTP_201_CREATED
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     event_id = read(r, IngestAckResponseBody)["event_id"]

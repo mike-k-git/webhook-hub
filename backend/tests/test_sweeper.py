@@ -13,7 +13,7 @@ async def test_sweep_mix_of_rows(
     make_delivery: MakeDelivery, sessionmaker_factory: async_sessionmaker[AsyncSession]
 ):
     # succedeed
-    await make_delivery(
+    _ = await make_delivery(
         status=DeliveryStatus.succeeded,
         attempt_count=1,
         next_attempt_at=datetime.now(UTC),
@@ -41,13 +41,13 @@ async def test_sweep_mix_of_rows(
         locked_until=datetime.now(UTC) - timedelta(seconds=settings.lease),
     )
     # scheduled
-    await make_delivery(
+    _ = await make_delivery(
         status=DeliveryStatus.pending,
         attempt_count=0,
         next_attempt_at=datetime.now(UTC) + timedelta(minutes=1),
     )
     # delivering
-    await make_delivery(
+    _ = await make_delivery(
         status=DeliveryStatus.delivering,
         attempt_count=1,
         next_attempt_at=datetime.now(UTC) + timedelta(seconds=settings.lease / 2),
@@ -68,7 +68,7 @@ async def test_bounded_batch(
     make_delivery: MakeDelivery, sessionmaker_factory: async_sessionmaker[AsyncSession]
 ):
     for _ in range(settings.redispatch_limit + 1):
-        await make_delivery(
+        _ = await make_delivery(
             status=DeliveryStatus.pending,
             attempt_count=0,
             next_attempt_at=datetime.now(UTC) - timedelta(seconds=settings.lease / 2),

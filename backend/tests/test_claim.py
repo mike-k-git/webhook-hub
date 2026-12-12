@@ -191,7 +191,7 @@ async def test_atomic_claim_under_concurrency(
     calls: list[DeliverySnapshot] = []
     async with httpx.AsyncClient() as worker_client:
         c = ctx(client=worker_client, sessionmaker=sessionmaker_factory)
-        await asyncio.gather(
+        _ = await asyncio.gather(
             deliver(
                 c,
                 delivery_id=str(delivery.id),

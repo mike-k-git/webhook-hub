@@ -2,12 +2,14 @@ import uuid
 
 import httpx
 import pytest
+from fastapi import status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.deps import get_queue
-from app.main import app, settings
+from app.main import app
 from app.models import Delivery, DeliveryStatus, Event
 from app.tasks import deliver
 from tests.conftest import MakeDelivery
@@ -148,9 +150,10 @@ async def test_routes_snapshot(
         ).scalar_one()
     r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
     dst = read(r, DestinationResponseBody)["id"]
-    await client.post(
+    r = await client.post(
         "/routes", json={"source_id": str(event.source_id), "destination_id": dst}
     )
+    assert r.status_code == status.HTTP_201_CREATED
     r = await client.post(f"/deliveries/{d.id}/replay")
     assert r.status_code == 202
     async with sessionmaker_factory() as s:

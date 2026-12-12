@@ -12,13 +12,13 @@ from tests.payloads import EventListResponseBody, SourceResponseBody, read
 
 
 async def test_events_list_pagination(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
     )
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
     events_1 = read(await client.get("/events?limit=2"), EventListResponseBody)
@@ -36,7 +36,7 @@ async def test_events_list_pagination(client: AsyncClient, make_event: MakeEvent
 
 
 async def test_events_rollups(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(
             DeliveryStatus.succeeded,
@@ -44,7 +44,7 @@ async def test_events_rollups(client: AsyncClient, make_event: MakeEvent):
             DeliveryStatus.dead_letter,
         ),
     )
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-03T00:05:23+04:00"),
     )
     events = read(await client.get("/events"), EventListResponseBody)
@@ -64,7 +64,7 @@ async def test_events_rollups(client: AsyncClient, make_event: MakeEvent):
 
 async def test_filter_source(client: AsyncClient, make_event: MakeEvent, source: str):
     src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(
             DeliveryStatus.succeeded,
@@ -72,7 +72,7 @@ async def test_filter_source(client: AsyncClient, make_event: MakeEvent, source:
             DeliveryStatus.dead_letter,
         ),
     )
-    await make_event(
+    _ = await make_event(
         source_id=uuid.UUID(src_id),
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(
@@ -87,11 +87,11 @@ async def test_filter_source(client: AsyncClient, make_event: MakeEvent, source:
 
 
 async def test_filter_delivery_status(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(DeliveryStatus.succeeded, DeliveryStatus.delivering),
     )
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(DeliveryStatus.delivering,),
     )
@@ -109,7 +109,7 @@ async def test_filter_delivery_status(client: AsyncClient, make_event: MakeEvent
 
 
 async def test_unknown_source(client: AsyncClient, make_event: MakeEvent):
-    await make_event(
+    _ = await make_event(
         received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"),
         statuses=(DeliveryStatus.succeeded, DeliveryStatus.delivering),
     )
@@ -141,7 +141,9 @@ async def test_source_filter_long_name_is_unknown(client: AsyncClient):
 async def test_events_rejects_limit_below_one(
     client: AsyncClient, make_event: MakeEvent, limit: int
 ):
-    await make_event(received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00"))
+    _ = await make_event(
+        received_at=datetime.fromisoformat("2011-11-04T00:05:23+04:00")
+    )
     assert (
         await client.get(f"/events?limit={limit}")
     ).status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
