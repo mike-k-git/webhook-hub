@@ -3,6 +3,7 @@ import json
 from httpx import AsyncClient
 
 from tests.conftest import Signed
+from tests.payloads import EventListResponseBody, read
 
 
 async def test_same_key_twice_is_one_event(
@@ -14,7 +15,7 @@ async def test_same_key_twice_is_one_event(
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r2.status_code == 200
     assert r2.json()["event_id"] == r1.json()["event_id"]
-    assert len((await client.get("/events")).json()["items"]) == 1
+    assert len(read(await client.get("/events"), EventListResponseBody)["items"]) == 1
 
 
 async def test_identical_body_no_key_dedups(
@@ -25,7 +26,7 @@ async def test_identical_body_no_key_dedups(
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r1.status_code == 202
     assert r2.status_code == 200
-    assert len((await client.get("/events")).json()["items"]) == 1
+    assert len(read(await client.get("/events"), EventListResponseBody)["items"]) == 1
 
 
 async def test_bad_signature_rejected(client: AsyncClient, source: str):

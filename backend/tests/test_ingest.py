@@ -12,6 +12,14 @@ from app.models import DeliveryStatus
 from app.security import sign
 from tests.conftest import SECRET, Signed
 from tests.fakes import FakeQueue, FakeRaisingQueue
+from tests.payloads import (
+    DestinationResponseBody,
+    EventDetailResponseBody,
+    EventListResponseBody,
+    IngestAckResponseBody,
+    SourceResponseBody,
+    read,
+)
 
 
 async def test_create_source_hides_secret(client: AsyncClient):
@@ -19,19 +27,19 @@ async def test_create_source_hides_secret(client: AsyncClient):
         "/sources", json={"name": "stripe-test", "signing_secret": "secret"}
     )
     assert r.status_code == 201
-    body = r.json()
+    body = read(r, SourceResponseBody)
     assert body["name"] == "stripe-test"
-    assert "signing_secret" not in body  # response schema must never leak it
+    assert "signing_secret" not in r.json()  # response schema must never leak it
 
 
 async def test_ingest_then_list(client: AsyncClient, source: str, signed: Signed):
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r = await client.get("/events")
     assert r.status_code == 200
-    events = r.json()["items"]
+    events = read(r, EventListResponseBody)["items"]
     assert len(events) == 1
     assert events[0]["id"] == event_id
     assert events[0]["event_type"] == "payment.succeeded"
@@ -45,8 +53,8 @@ async def test_ingest_unknown_source(client: AsyncClient):
 
 
 async def _setup_routes(client: AsyncClient, _source: str):
-    src_id = (await client.get("/sources")).json()[0]["id"]
-    dst = (
+    src_id = read(await client.get("/sources"), list[SourceResponseBody])[0]["id"]
+    dst = read(
         await client.post(
             "/destinations",
             json={
@@ -54,9 +62,10 @@ async def _setup_routes(client: AsyncClient, _source: str):
                 "url": "http://localhost:8000/docs/",
                 "signing_secret": "secret",
             },
-        )
-    ).json()["id"]
-    dst2 = (
+        ),
+        DestinationResponseBody,
+    )["id"]
+    dst2 = read(
         await client.post(
             "/destinations",
             json={
@@ -64,8 +73,9 @@ async def _setup_routes(client: AsyncClient, _source: str):
                 "url": "http://localhost:8000/",
                 "signing_secret": "secret_2",
             },
-        )
-    ).json()["id"]
+        ),
+        DestinationResponseBody,
+    )["id"]
     await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst}"}
     )
@@ -81,10 +91,10 @@ async def test_ingest_enqueue(client: AsyncClient, source: str, signed: Signed):
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
-    event_details = r2.json()
+    event_details = read(r2, EventDetailResponseBody)
     assert event_details["id"] == event_id
     assert {e["delivery_id"] for e in q.enqueued} == {
         event_details["deliveries"][0]["id"],
@@ -99,10 +109,10 @@ async def test_ingest_failed_enqueue(client: AsyncClient, source: str, signed: S
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
-    event_details = r2.json()
+    event_details = read(r2, EventDetailResponseBody)
     assert event_details["id"] == event_id
     assert event_details["deliveries"][0]["status"] == DeliveryStatus.pending
     assert event_details["deliveries"][1]["status"] == DeliveryStatus.pending
@@ -118,13 +128,13 @@ async def test_ingest_no_enqueue_on_duplicate(
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r2.status_code == 200
     assert event_id == r2.json()["event_id"]
     r3 = await client.get(f"/events/{event_id}")
     assert r3.status_code == 200
-    event_details = r3.json()
+    event_details = read(r3, EventDetailResponseBody)
     assert event_details["id"] == event_id
     assert {e["delivery_id"] for e in q.enqueued} == {
         event_details["deliveries"][0]["id"],
@@ -208,7 +218,7 @@ async def test_ingest_stores_null_event_type(
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
     assert r2.json()["event_type"] is None
@@ -229,7 +239,7 @@ async def test_ingest_keeps_event_type(
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
     assert r.status_code == 202
-    event_id = r.json()["event_id"]
+    event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
     assert r2.json()["event_type"] == expected
