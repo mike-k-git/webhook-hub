@@ -4,6 +4,7 @@ from typing import cast
 
 import httpx
 import respx
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -30,7 +31,7 @@ async def test_successful_delivery(
         )
     ).scalar_one()
     _ = respx_mock.route(method="POST", host="t.test").mock(
-        return_value=httpx.Response(200, text="ok")
+        return_value=httpx.Response(status.HTTP_200_OK, text="ok")
     )
     async with httpx.AsyncClient() as worker_client:
         await deliver(
@@ -48,7 +49,7 @@ async def test_successful_delivery(
         assert delivery.status == DeliveryStatus.succeeded
         assert delivery.attempt_count == 1
         assert len(delivery.attempts) == 1
-        assert delivery.attempts[0].response_status == 200
+        assert delivery.attempts[0].response_status == status.HTTP_200_OK
 
 
 async def test_failed_delivery(
@@ -67,7 +68,7 @@ async def test_failed_delivery(
         )
     ).scalar_one()
     _ = respx_mock.route(method="POST", host="t.test").mock(
-        return_value=httpx.Response(500, text="err")
+        return_value=httpx.Response(status.HTTP_500_INTERNAL_SERVER_ERROR, text="err")
     )
     async with httpx.AsyncClient() as worker_client:
         await deliver(
@@ -88,7 +89,10 @@ async def test_failed_delivery(
         assert delivery.status == DeliveryStatus.failed
         assert delivery.attempt_count == 1
         assert len(delivery.attempts) == 1
-        assert delivery.attempts[0].response_status == 500
+        assert (
+            delivery.attempts[0].response_status
+            == status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 async def test_timeout_delivery(

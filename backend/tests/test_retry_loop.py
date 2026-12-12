@@ -51,22 +51,22 @@ async def test_retry_loop(
     app.dependency_overrides[get_queue] = lambda: q
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     event_details = read(r2, EventDetailResponseBody)
     results: list[DeliveryResult] = [
         DeliveryResult(
             success=False,
-            response_status=401,
+            response_status=status.HTTP_401_UNAUTHORIZED,
             response_body="",
             error="error",
             duration_ms=10,
         ),
         DeliveryResult(
             success=True,
-            response_status=200,
+            response_status=status.HTTP_200_OK,
             response_body="",
             error=None,
             duration_ms=10,

@@ -26,7 +26,7 @@ async def test_replay_accepted(
         status=DeliveryStatus.dead_letter, next_attempt_at=None, attempt_count=1
     )
     r = await client.post(f"/deliveries/{d.id}/replay")
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     async with sessionmaker_factory() as s:
         updated_d = (
             await s.execute(select(Delivery).where(Delivery.id == d.id))
@@ -38,7 +38,7 @@ async def test_replay_accepted(
 
 
 @pytest.mark.parametrize(
-    "status",
+    "delivery_status",
     [
         DeliveryStatus.pending,
         DeliveryStatus.delivering,
@@ -47,19 +47,21 @@ async def test_replay_accepted(
     ],
 )
 async def test_replay_conflict_status(
-    status: DeliveryStatus,
+    delivery_status: DeliveryStatus,
     client: httpx.AsyncClient,
     make_delivery: MakeDelivery,
     sessionmaker_factory: async_sessionmaker[AsyncSession],
 ):
-    d = await make_delivery(status=status, next_attempt_at=None, attempt_count=1)
+    d = await make_delivery(
+        status=delivery_status, next_attempt_at=None, attempt_count=1
+    )
     r = await client.post(f"/deliveries/{d.id}/replay")
-    assert r.status_code == 409
+    assert r.status_code == status.HTTP_409_CONFLICT
     async with sessionmaker_factory() as s:
         updated_d = (
             await s.execute(select(Delivery).where(Delivery.id == d.id))
         ).scalar_one()
-        assert updated_d.status == status
+        assert updated_d.status == delivery_status
         assert updated_d.next_attempt_at is None
         assert updated_d.attempt_count == 1
         assert updated_d.locked_by is None
@@ -68,7 +70,7 @@ async def test_replay_conflict_status(
 
 async def test_replay_unknown_delivery(client: httpx.AsyncClient):
     r = await client.post(f"/deliveries/{uuid.uuid4()}/replay")
-    assert r.status_code == 404
+    assert r.status_code == status.HTTP_404_NOT_FOUND
 
 
 async def test_oneshot_boundary(
@@ -82,7 +84,7 @@ async def test_oneshot_boundary(
         status=DeliveryStatus.dead_letter, next_attempt_at=None, attempt_count=3
     )
     r = await client.post(f"/deliveries/{d.id}/replay")
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     async with httpx.AsyncClient() as w:
         await deliver(
             ctx(client=w, sessionmaker=sessionmaker_factory),
@@ -114,7 +116,7 @@ async def test_replay_to_success(
         status=DeliveryStatus.dead_letter, next_attempt_at=None, attempt_count=1
     )
     r = await client.post(f"/deliveries/{d.id}/replay")
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     async with httpx.AsyncClient() as w:
         await deliver(
             ctx(client=w, sessionmaker=sessionmaker_factory),
@@ -155,7 +157,7 @@ async def test_routes_snapshot(
     )
     assert r.status_code == status.HTTP_201_CREATED
     r = await client.post(f"/deliveries/{d.id}/replay")
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     async with sessionmaker_factory() as s:
         updated_d = (
             await s.execute(
@@ -186,7 +188,7 @@ async def test_enqueu_raises(
         status=DeliveryStatus.dead_letter, next_attempt_at=None, attempt_count=1
     )
     r = await client.post(f"/deliveries/{d.id}/replay")
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     async with sessionmaker_factory() as s:
         updated_d = (
             await s.execute(

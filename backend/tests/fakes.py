@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast, override
 
 import httpx
+from fastapi import status
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -64,7 +65,7 @@ def ctx(
 def fail_result() -> DeliveryResult:
     return DeliveryResult(
         success=False,
-        response_status=500,
+        response_status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         error=None,
         duration_ms=10,
     )
@@ -73,7 +74,7 @@ def fail_result() -> DeliveryResult:
 def ok_result() -> DeliveryResult:
     return DeliveryResult(
         success=True,
-        response_status=200,
+        response_status=status.HTTP_200_OK,
         response_body="",
         error=None,
         duration_ms=10,
