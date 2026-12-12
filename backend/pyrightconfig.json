@@ -7,6 +7,5 @@
     "**/.*",
     "alembic"
   ],
-  "typeCheckingMode": "recommended",
-  "failOnWarnings": false
+  "typeCheckingMode": "recommended"
 }
