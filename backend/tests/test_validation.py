@@ -2,6 +2,7 @@ from collections.abc import Generator
 from typing import cast
 
 import pytest
+from fastapi import status
 from httpx import AsyncClient
 from pydantic import JsonValue
 
@@ -40,7 +41,7 @@ async def test_422_does_not_copy_input(
 ):
     headers = {"Content-Type": content_type}
     r = await client.post("/routes", content=raw, headers=headers)
-    assert r.status_code == 422
+    assert r.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     detail = _obj(cast(JsonValue, r.json()))["detail"]
     assert isinstance(detail, list)
     assert _obj(detail[0])["loc"] == loc

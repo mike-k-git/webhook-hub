@@ -26,7 +26,7 @@ async def test_create_source_hides_secret(client: AsyncClient):
     r = await client.post(
         "/sources", json={"name": "stripe-test", "signing_secret": "secret"}
     )
-    assert r.status_code == 201
+    assert r.status_code == status.HTTP_201_CREATED
     body = read(r, SourceResponseBody)
     assert body["name"] == "stripe-test"
     assert "signing_secret" not in r.json()  # response schema must never leak it
@@ -35,10 +35,10 @@ async def test_create_source_hides_secret(client: AsyncClient):
 async def test_ingest_then_list(client: AsyncClient, source: str, signed: Signed):
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r = await client.get("/events")
-    assert r.status_code == 200
+    assert r.status_code == status.HTTP_200_OK
     events = read(r, EventListResponseBody)["items"]
     assert len(events) == 1
     assert events[0]["id"] == event_id
@@ -49,7 +49,7 @@ async def test_ingest_unknown_source(client: AsyncClient):
     r = await client.post(
         "/ingest/unknown", json={"type": "x"}, headers={"idempotency-key": "k"}
     )
-    assert r.status_code == 404
+    assert r.status_code == status.HTTP_404_NOT_FOUND
 
 
 async def _setup_routes(client: AsyncClient):
@@ -92,10 +92,10 @@ async def test_ingest_enqueue(client: AsyncClient, source: str, signed: Signed):
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     event_details = read(r2, EventDetailResponseBody)
     assert event_details["id"] == event_id
     assert {e["delivery_id"] for e in q.enqueued} == {
@@ -110,10 +110,10 @@ async def test_ingest_failed_enqueue(client: AsyncClient, source: str, signed: S
     q = FakeRaisingQueue(fail_for=set(), fail_all=True)
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     event_details = read(r2, EventDetailResponseBody)
     assert event_details["id"] == event_id
     assert event_details["deliveries"][0]["status"] == DeliveryStatus.pending
@@ -129,13 +129,13 @@ async def test_ingest_no_enqueue_on_duplicate(
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     assert event_id == r2.json()["event_id"]
     r3 = await client.get(f"/events/{event_id}")
-    assert r3.status_code == 200
+    assert r3.status_code == status.HTTP_200_OK
     event_details = read(r3, EventDetailResponseBody)
     assert event_details["id"] == event_id
     assert {e["delivery_id"] for e in q.enqueued} == {
@@ -189,10 +189,10 @@ async def test_ingest_rejects_body(
     caplog: pytest.LogCaptureFixture,
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
-    assert r.status_code == 400
+    assert r.status_code == status.HTTP_400_BAD_REQUEST
     assert r.json() == {"detail": detail}
     r = await client.get("/events")
-    assert r.status_code == 200
+    assert r.status_code == status.HTTP_200_OK
     assert r.json()["items"] == []
     records = [rec for rec in caplog.records if rec.name == "app.routers.ingest"]
     assert len(records) == 1
@@ -219,10 +219,10 @@ async def test_ingest_stores_null_event_type(
     client: AsyncClient, source: str, raw: bytes
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     assert r2.json()["event_type"] is None
     assert r2.json()["payload"] == json.loads(raw)
 
@@ -240,10 +240,10 @@ async def test_ingest_keeps_event_type(
     client: AsyncClient, source: str, raw: bytes, expected: str
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     event_id = read(r, IngestAckResponseBody)["event_id"]
     r2 = await client.get(f"/events/{event_id}")
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     assert r2.json()["event_type"] == expected
 
 
@@ -252,7 +252,7 @@ async def test_ingest_checks_signature_before_body(client: AsyncClient, source: 
     r = await client.post(
         f"/ingest/{source}", content=raw, headers=_signature(raw + b"1")
     )
-    assert r.status_code == 401
+    assert r.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 @pytest.mark.parametrize(
@@ -282,10 +282,10 @@ async def test_ingest_rejects_unstorable_body(
     caplog: pytest.LogCaptureFixture,
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
-    assert r.status_code == 400
+    assert r.status_code == status.HTTP_400_BAD_REQUEST
     assert r.json()["detail"] == "JSON body cannot be stored"
     r = await client.get("/events")
-    assert r.status_code == 200
+    assert r.status_code == status.HTTP_200_OK
     assert r.json()["items"] == []
     records = [rec for rec in caplog.records if rec.name == "app.routers.ingest"]
     assert len(records) == 1
@@ -307,7 +307,7 @@ async def test_ingest_rejects_long_idempotency_key(
     sig = _signature(raw) if good_signature else _signature(raw + b"1")
     source = "unknown" if unknown_source else source
     r = await client.post(f"/ingest/{source}", content=raw, headers=sig | key)
-    assert r.status_code == 422
+    assert r.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert isinstance(r.json()["detail"], list)
     assert r.json()["detail"][0]["loc"] == ["header", "idempotency-key"]
 
@@ -319,7 +319,7 @@ async def test_ingest_accepts_idempotency_key_at_max_length(
     key = {"Idempotency-Key": "a" * 255}
     sig = _signature(raw)
     r = await client.post(f"/ingest/{source}", content=raw, headers=sig | key)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
 
 
 async def test_ingest_rejects_nul_in_source_name(client: AsyncClient):

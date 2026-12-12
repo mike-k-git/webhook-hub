@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -41,7 +42,7 @@ async def test_claims_pending_row(
         assert updated_delivery.status == DeliveryStatus.succeeded
         assert updated_delivery.attempt_count == 1
         assert len(updated_delivery.attempts) == 1
-        assert updated_delivery.attempts[0].response_status == 200
+        assert updated_delivery.attempts[0].response_status == status.HTTP_200_OK
         assert len(calls) == 1
         assert len(results) == 0
 
@@ -74,7 +75,7 @@ async def test_claims_nextattemptat_null_pending_row(
         assert updated_delivery.status == DeliveryStatus.succeeded
         assert updated_delivery.attempt_count == 1
         assert len(updated_delivery.attempts) == 1
-        assert updated_delivery.attempts[0].response_status == 200
+        assert updated_delivery.attempts[0].response_status == status.HTTP_200_OK
         assert len(calls) == 1
         assert len(results) == 0
 

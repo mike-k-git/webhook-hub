@@ -29,7 +29,7 @@ async def test_fanout_one_delivery_per_route(
     assert r.status_code == status.HTTP_201_CREATED
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     assert await _delivery_count(db_session) == 2
 
 
@@ -45,7 +45,7 @@ async def test_duplicate_event_adds_no_deliveries(
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == status.HTTP_202_ACCEPTED
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r2.status_code == 200
+    assert r2.status_code == status.HTTP_200_OK
     assert await _delivery_count(db_session) == 1
 
 
@@ -54,7 +54,7 @@ async def test_no_routes_no_deliveries(
 ):
     raw, headers = signed({"type": "x"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
-    assert r.status_code == 202
+    assert r.status_code == status.HTTP_202_ACCEPTED
     assert await _delivery_count(db_session) == 0
 
 
@@ -64,9 +64,9 @@ async def test_duplicate_route_rejected(client: AsyncClient):
     r = await client.post("/destinations", json={"name": "d1", "url": "http://a.test"})
     d1 = read(r, DestinationResponseBody)["id"]
     r1 = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
-    assert r1.status_code == 201
+    assert r1.status_code == status.HTTP_201_CREATED
     r2 = await client.post("/routes", json={"source_id": src_id, "destination_id": d1})
-    assert r2.status_code == 409
+    assert r2.status_code == status.HTTP_409_CONFLICT
 
 
 async def test_deactivate_destination(client: AsyncClient):
@@ -74,5 +74,5 @@ async def test_deactivate_destination(client: AsyncClient):
     d = read(r, DestinationResponseBody)
     assert d["active"] is True
     r = await client.patch(f"/destinations/{d['id']}", json={"active": False})
-    assert r.status_code == 200
+    assert r.status_code == status.HTTP_200_OK
     assert r.json()["active"] is False

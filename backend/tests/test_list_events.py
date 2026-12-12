@@ -121,7 +121,7 @@ async def test_unknown_source(client: AsyncClient, make_event: MakeEvent):
 
 async def test_invalid_cursor(client: AsyncClient):
     r = await client.get("/events?cursor=fakecursor")
-    assert r.status_code == 400
+    assert r.status_code == status.HTTP_400_BAD_REQUEST
     assert r.json()["detail"] == "invalid cursor"
 
 
