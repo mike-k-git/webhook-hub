@@ -3,6 +3,7 @@ from typing import cast, override
 
 import httpx
 from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import Delivery
 from app.tasks import DeliveryResult, DeliverySnapshot, SendFn, WorkerContext, deliver
@@ -10,20 +11,20 @@ from app.tasks import DeliveryResult, DeliverySnapshot, SendFn, WorkerContext, d
 
 class FakeQueue:
     def __init__(self) -> None:
-        self.enqueued = []
+        self.enqueued: list[dict[str, object]] = []
 
-    async def enqueue(self, name, **kwargs):
+    async def enqueue(self, _name: str, **kwargs: object) -> None:
         self.enqueued.append(kwargs)
 
 
 class FakeRaisingQueue(FakeQueue):
     def __init__(self, fail_for: set[str], fail_all: bool = False) -> None:
         super().__init__()
-        self.fail_for = fail_for
-        self.fail_all = fail_all
+        self.fail_for: set[str] = fail_for
+        self.fail_all: bool = fail_all
 
     @override
-    async def enqueue(self, name, **kwargs):
+    async def enqueue(self, name: str, **kwargs: object) -> None:
         if self.fail_all or kwargs["delivery_id"] in self.fail_for:
             raise RuntimeError
         await super().enqueue(name, **kwargs)
@@ -31,7 +32,7 @@ class FakeRaisingQueue(FakeQueue):
 
 def send_fn(results: list[DeliveryResult], calls: list[DeliverySnapshot]) -> SendFn:
     async def _send_fn(
-        client: httpx.AsyncClient, snapshot: DeliverySnapshot
+        _client: httpx.AsyncClient, snapshot: DeliverySnapshot
     ) -> DeliveryResult:
         calls.append(snapshot)
         return results.pop(0)
@@ -40,11 +41,16 @@ def send_fn(results: list[DeliveryResult], calls: list[DeliverySnapshot]) -> Sen
 
 
 class FakeWorker:
-    def __init__(self, queue) -> None:
-        self.queue = queue
+    def __init__(self, queue: FakeQueue) -> None:
+        self.queue: FakeQueue = queue
 
 
-def ctx(*, queue=None, client=None, sessionmaker=None) -> WorkerContext:
+def ctx(
+    *,
+    queue: FakeQueue | None = None,
+    client: httpx.AsyncClient | None = None,
+    sessionmaker: async_sessionmaker[AsyncSession] | None = None,
+) -> WorkerContext:
     worker_context = {}
     if queue is not None:
         worker_context["worker"] = FakeWorker(queue)
@@ -74,14 +80,18 @@ def ok_result() -> DeliveryResult:
     )
 
 
-def reclaiming_send(sessionmaker_factory, delivery, a_calls, b_calls):
-
+def reclaiming_send(
+    sessionmaker_factory: async_sessionmaker[AsyncSession],
+    delivery: Delivery,
+    a_calls: list[DeliverySnapshot],
+    b_calls: list[DeliverySnapshot],
+) -> SendFn:
     async def a_send(
         client: httpx.AsyncClient, snapshot: DeliverySnapshot
     ) -> DeliveryResult:
         a_calls.append(snapshot)
         async with sessionmaker_factory() as s:
-            await s.execute(
+            _ = await s.execute(
                 update(Delivery)
                 .where(Delivery.id == delivery.id)
                 .values(locked_until=datetime.now(UTC) - timedelta(seconds=1))
