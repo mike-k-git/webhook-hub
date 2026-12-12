@@ -10,11 +10,11 @@ from app.deps import get_queue
 from app.main import app
 from app.models import DeliveryStatus
 from app.security import sign
-from tests.conftest import SECRET
+from tests.conftest import SECRET, Signed
 from tests.fakes import FakeQueue, FakeRaisingQueue
 
 
-async def test_create_source_hides_secret(client):
+async def test_create_source_hides_secret(client: AsyncClient):
     r = await client.post(
         "/sources", json={"name": "stripe-test", "signing_secret": "secret"}
     )
@@ -24,12 +24,11 @@ async def test_create_source_hides_secret(client):
     assert "signing_secret" not in body  # response schema must never leak it
 
 
-async def test_ingest_then_list(client, source, signed):
+async def test_ingest_then_list(client: AsyncClient, source: str, signed: Signed):
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
     event_id = r.json()["event_id"]
-
     r = await client.get("/events")
     assert r.status_code == 200
     events = r.json()["items"]
@@ -38,15 +37,14 @@ async def test_ingest_then_list(client, source, signed):
     assert events[0]["event_type"] == "payment.succeeded"
 
 
-async def test_ingest_unknown_source(client):
+async def test_ingest_unknown_source(client: AsyncClient):
     r = await client.post(
         "/ingest/unknown", json={"type": "x"}, headers={"idempotency-key": "k"}
     )
-
     assert r.status_code == 404
 
 
-async def _setup_routes(client, source):
+async def _setup_routes(client: AsyncClient, _source: str):
     src_id = (await client.get("/sources")).json()[0]["id"]
     dst = (
         await client.post(
@@ -68,7 +66,6 @@ async def _setup_routes(client, source):
             },
         )
     ).json()["id"]
-
     await client.post(
         "/routes", json={"source_id": f"{src_id}", "destination_id": f"{dst}"}
     )
@@ -77,19 +74,16 @@ async def _setup_routes(client, source):
     )
 
 
-async def test_ingest_enqueue(client, source, signed):
+async def test_ingest_enqueue(client: AsyncClient, source: str, signed: Signed):
     await _setup_routes(client, source)
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
-
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
     event_id = r.json()["event_id"]
-
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
-
     event_details = r2.json()
     assert event_details["id"] == event_id
     assert {e["delivery_id"] for e in q.enqueued} == {
@@ -98,19 +92,16 @@ async def test_ingest_enqueue(client, source, signed):
     }
 
 
-async def test_ingest_failed_enqueue(client, source, signed):
+async def test_ingest_failed_enqueue(client: AsyncClient, source: str, signed: Signed):
     await _setup_routes(client, source)
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
-
     q = FakeRaisingQueue(fail_for=set(), fail_all=True)
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
     event_id = r.json()["event_id"]
-
     r2 = await client.get(f"/events/{event_id}")
     assert r2.status_code == 200
-
     event_details = r2.json()
     assert event_details["id"] == event_id
     assert event_details["deliveries"][0]["status"] == DeliveryStatus.pending
@@ -118,23 +109,21 @@ async def test_ingest_failed_enqueue(client, source, signed):
     assert q.enqueued == []
 
 
-async def test_ingest_no_enqueue_on_duplicate(client, source, signed):
+async def test_ingest_no_enqueue_on_duplicate(
+    client: AsyncClient, source: str, signed: Signed
+):
     await _setup_routes(client, source)
     raw, headers = signed({"type": "payment.succeeded"}, key="evt_1")
-
     q = FakeQueue()
     app.dependency_overrides[get_queue] = lambda: q
     r = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r.status_code == 202
     event_id = r.json()["event_id"]
-
     r2 = await client.post(f"/ingest/{source}", content=raw, headers=headers)
     assert r2.status_code == 200
     assert event_id == r2.json()["event_id"]
-
     r3 = await client.get(f"/events/{event_id}")
     assert r3.status_code == 200
-
     event_details = r3.json()
     assert event_details["id"] == event_id
     assert {e["delivery_id"] for e in q.enqueued} == {
@@ -182,7 +171,7 @@ DEEP = b'{"a": ' + b"[" * 100_000 + b"]" * 100_000 + b"}"
 )
 async def test_ingest_rejects_body(
     client: AsyncClient,
-    source,
+    source: str,
     raw: bytes,
     detail: str,
     caplog: pytest.LogCaptureFixture,
@@ -214,7 +203,9 @@ async def test_ingest_rejects_body(
     ],
     ids=["empty", "null", "number", "bool", "float", "object", "array", "long"],
 )
-async def test_ingest_stores_null_event_type(client: AsyncClient, source, raw: bytes):
+async def test_ingest_stores_null_event_type(
+    client: AsyncClient, source: str, raw: bytes
+):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
     assert r.status_code == 202
     event_id = r.json()["event_id"]
@@ -234,7 +225,7 @@ async def test_ingest_stores_null_event_type(client: AsyncClient, source, raw: b
     ids=["empty", "255 x", "255 é"],
 )
 async def test_ingest_keeps_event_type(
-    client: AsyncClient, source, raw: bytes, expected: str
+    client: AsyncClient, source: str, raw: bytes, expected: str
 ):
     r = await client.post(f"/ingest/{source}", content=raw, headers=_signature(raw))
     assert r.status_code == 202
@@ -244,7 +235,7 @@ async def test_ingest_keeps_event_type(
     assert r2.json()["event_type"] == expected
 
 
-async def test_ingest_checks_signature_before_body(client: AsyncClient, source):
+async def test_ingest_checks_signature_before_body(client: AsyncClient, source: str):
     raw = b"[1, 2, 3]"
     r = await client.post(
         f"/ingest/{source}", content=raw, headers=_signature(raw + b"1")
@@ -273,7 +264,7 @@ async def test_ingest_checks_signature_before_body(client: AsyncClient, source):
 )
 async def test_ingest_rejects_unstorable_body(
     client: AsyncClient,
-    source,
+    source: str,
     raw: bytes,
     sqlstate: str,
     caplog: pytest.LogCaptureFixture,
@@ -297,7 +288,7 @@ async def test_ingest_rejects_unstorable_body(
     ids=["good signature", "bad signature", "unknown source"],
 )
 async def test_ingest_rejects_long_idempotency_key(
-    client: AsyncClient, source, good_signature: bool, unknown_source: bool
+    client: AsyncClient, source: str, good_signature: bool, unknown_source: bool
 ):
     raw = b'{"type": "test"}'
     key = {"Idempotency-Key": "a" * 256}
@@ -310,7 +301,7 @@ async def test_ingest_rejects_long_idempotency_key(
 
 
 async def test_ingest_accepts_idempotency_key_at_max_length(
-    client: AsyncClient, source
+    client: AsyncClient, source: str
 ):
     raw = b'{"type": "test"}'
     key = {"Idempotency-Key": "a" * 255}

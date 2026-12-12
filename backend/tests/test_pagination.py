@@ -13,7 +13,6 @@ TOKEN = encode_cursor(RECEIVED_AT, EVENT_ID)
 def test_cursor_round_trip():
     ts = datetime.now(timezone.utc)
     id = uuid.uuid4()
-
     assert decode_cursor(encode_cursor(ts, id)) == (ts, id)
 
 
