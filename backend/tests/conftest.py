@@ -1,11 +1,20 @@
 import json
 import os
+import uuid
+from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
+from typing import Protocol
 
 import pytest
 import pytest_asyncio
+from fastapi import status
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from app.db import Base
 from app.deps import get_queue, get_session
@@ -25,7 +34,7 @@ TEST_DATABASE_URL = os.environ["TEST_DATABASE_URL"]
 
 
 @pytest_asyncio.fixture
-async def db_engine():
+async def db_engine() -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -38,22 +47,24 @@ async def db_engine():
 
 
 @pytest_asyncio.fixture
-async def db_session(db_engine):
+async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     maker = async_sessionmaker(db_engine, expire_on_commit=False)
     async with maker() as session:
         yield session
 
 
 @pytest_asyncio.fixture
-async def sessionmaker_factory(db_engine):
+async def sessionmaker_factory(
+    db_engine: AsyncEngine,
+) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(db_engine, expire_on_commit=False)
 
 
 @pytest_asyncio.fixture
-async def client(db_engine):
+async def client(db_engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
     maker = async_sessionmaker(db_engine, expire_on_commit=False)
 
-    async def override_get_session():
+    async def override_get_session() -> AsyncIterator[AsyncSession]:
         async with maker() as session:
             yield session
 
@@ -70,8 +81,14 @@ async def client(db_engine):
 SECRET = "secret_test"
 
 
+class Signed(Protocol):
+    def __call__(
+        self, body: dict[str, object], *, secret: str = ..., key: str | None = ...
+    ) -> tuple[bytes, dict[str, str]]: ...
+
+
 @pytest.fixture
-def signed():
+def signed() -> Signed:
     def _make(
         body: dict[str, object], *, secret: str = SECRET, key: str | None = None
     ) -> tuple[bytes, dict[str, str]]:
@@ -88,22 +105,38 @@ def signed():
 
 
 @pytest_asyncio.fixture
-async def source(client) -> str:
-    await client.post(
+async def source(client: AsyncClient) -> str:
+    r = await client.post(
         "/sources", json={"name": "stripe-test", "signing_secret": SECRET}
     )
+    assert r.status_code == status.HTTP_201_CREATED
     return "stripe-test"
 
 
+class MakeEvent(Protocol):
+    async def __call__(
+        self,
+        *,
+        source_id: uuid.UUID | None = ...,
+        received_at: datetime,
+        statuses: Sequence[DeliveryStatus] = ...,
+    ) -> Event: ...
+
+
 @pytest_asyncio.fixture
-async def make_event(db_session):
+async def make_event(db_session: AsyncSession) -> MakeEvent:
     src = Source(name="seed-src", signing_secret="x")
     dst = Destination(name="seed-dst", url="http://t.test/")
     db_session.add_all([src, dst])
     await db_session.flush()
     n = 0
 
-    async def _make_event(*, source_id=None, received_at, statuses=()):
+    async def _make_event(
+        *,
+        source_id: uuid.UUID | None = None,
+        received_at: datetime,
+        statuses: Sequence[DeliveryStatus] = (),
+    ) -> Event:
         nonlocal n
         n += 1
         event = Event(
@@ -130,8 +163,20 @@ async def make_event(db_session):
     return _make_event
 
 
+class MakeDelivery(Protocol):
+    async def __call__(
+        self,
+        *,
+        status: DeliveryStatus,
+        next_attempt_at: datetime | None,
+        attempt_count: int,
+        updated_at: datetime | None = ...,
+        locked_until: datetime | None = ...,
+    ) -> Delivery: ...
+
+
 @pytest_asyncio.fixture
-async def make_delivery(db_session):
+async def make_delivery(db_session: AsyncSession) -> MakeDelivery:
     src = Source(name="mk-seed-src", signing_secret="x")
     dst = Destination(name="mk-seed-dst", url="http://t.test/")
     db_session.add_all([src, dst])
@@ -140,8 +185,13 @@ async def make_delivery(db_session):
     n = 0
 
     async def _make_delivery(
-        *, status, next_attempt_at, attempt_count, updated_at=None, locked_until=None
-    ):
+        *,
+        status: DeliveryStatus,
+        next_attempt_at: datetime | None,
+        attempt_count: int,
+        updated_at: datetime | None = None,
+        locked_until: datetime | None = None,
+    ) -> Delivery:
         nonlocal n
         n += 1
         event = Event(
