@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from time import perf_counter
 
+import anyio
 import httpx
 from pydantic import JsonValue
 from saq import CronJob, Queue
@@ -50,8 +51,17 @@ async def _real_send(
     client: httpx.AsyncClient, snapshot: DeliverySnapshot
 ) -> DeliveryResult:
     start = perf_counter()
+    send_deadline_seconds = app_settings.send_deadline_seconds
     try:
-        resp = await client.post(snapshot.url, json=snapshot.payload)
+        with anyio.fail_after(send_deadline_seconds):
+            resp = await client.post(snapshot.url, json=snapshot.payload)
+    except TimeoutError:
+        ms = int((perf_counter() - start) * 1000)
+        return DeliveryResult(
+            success=False,
+            error=f"no complete response in {send_deadline_seconds:g} s",
+            duration_ms=ms,
+        )
     except httpx.RequestError as exc:
         ms = int((perf_counter() - start) * 1000)
         return DeliveryResult(success=False, error=str(exc), duration_ms=ms)
@@ -292,7 +302,8 @@ async def sweep(ctx: WorkerContext) -> None:
 
 async def startup(ctx: WorkerContext) -> None:
     ctx["client"] = httpx.AsyncClient(
-        timeout=httpx.Timeout(10.0), follow_redirects=False
+        timeout=httpx.Timeout(app_settings.send_deadline_seconds),
+        follow_redirects=False,
     )
     ctx["sessionmaker"] = AsyncSessionLocal
 
