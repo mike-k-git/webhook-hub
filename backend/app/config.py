@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     )
 
     lease: int = Field(default=60, le=100, ge=30)
+    send_deadline_seconds: float = Field(default=8.0, le=9.0, ge=1.0)
     body_cap: int = Field(default=4096, le=8192, ge=1024)
     redispatch_limit: int = Field(default=100, le=150, ge=50)
     backoff_base: int = Field(default=2, le=10, ge=1)
